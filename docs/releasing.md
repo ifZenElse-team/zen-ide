@@ -17,7 +17,7 @@
 > ```sh
 > git fetch origin && V=$(cargo xtask release-version)   # 26.11.11: this month, the next number
 > # The notes first (ADR-0188): on a branch from main, then merge it.
-> git switch -c release/notes-$V origin/main
+> git switch -c notes/$V origin/main              # never release/…: the branch `release` takes that name
 > cargo xtask changelog gather $V            # add --toolbox <version> when Zen Toolbox is released too
 > git commit -am "changelog: the notes of $V" && git push -u origin HEAD   # its pull request, merged
 > git fetch origin && git switch --detach origin/main
