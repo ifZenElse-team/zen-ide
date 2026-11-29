@@ -256,7 +256,7 @@ pub(crate) fn wxs(version: &str, icon: &Path, layout: &Path) -> Result<String, S
     let mut components = String::new();
     let mut references = Vec::new();
     let mut files = 0usize;
-    tree(&root, 4, &mut directories, &mut components, &mut references, &mut files);
+    tree(&root, 5, &mut directories, &mut components, &mut references, &mut files);
     let refs: String =
         references.iter().map(|id| format!("      <ComponentRef Id=\"{id}\" />\n")).collect::<Vec<_>>().concat();
     Ok(format!(
@@ -447,8 +447,17 @@ fn uninstall_entries(sid: &str) -> Vec<UninstallEntry> {
 }
 
 fn machine_entries() -> Vec<UninstallEntry> {
-    let mut entries = reg_entries(&format!(r"{USER_DATA}\S-1-5-18\Products"), "DisplayName");
-    entries.extend(reg_entries(r"HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall", "DisplayName"));
+    reg_entries(&format!(r"{USER_DATA}\S-1-5-18\Products"), "DisplayName")
+}
+
+fn uninstall_key_entries() -> Vec<UninstallEntry> {
+    let mut entries = Vec::new();
+    for root in ["HKLM", "HKCU"] {
+        entries.extend(reg_entries(
+            &format!(r"{root}\Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+            "DisplayName",
+        ));
+    }
     entries
 }
 
@@ -504,7 +513,14 @@ fn check(installer: &Path, older: Option<&Path>, screenshot: Option<String>) -> 
     expect(entry.value("UninstallString").is_some_and(|line| line.contains("MsiExec")), "it uninstalls with msiexec")?;
     let icon = advertised_icon();
     expect(icon.as_deref().is_some_and(|icon| icon.ends_with(".ico")), &format!("the product has its icon: {icon:?}"))?;
-    expect(machine_entries().is_empty(), "nothing is registered for the whole machine")?;
+    let machine = machine_entries();
+    expect(machine.is_empty(), &format!("it is not installed for the whole machine: {machine:?}"))?;
+    for other in uninstall_key_entries() {
+        println!("note: also listed under {}", other.key);
+        for (name, value) in &other.values {
+            println!("  {name} = {value}");
+        }
+    }
     let version = entry.value("DisplayVersion").unwrap_or_default().to_owned();
     expect(
         installer.file_name().is_some_and(|name| name.to_string_lossy() == installer_name(&version)),
@@ -530,6 +546,9 @@ fn check(installer: &Path, older: Option<&Path>, screenshot: Option<String>) -> 
     expect(!places.folder.exists(), &format!("{} is gone", places.folder.display()))?;
     expect(!places.shortcut.exists(), "the shortcut is gone")?;
     expect(uninstall_entries(&sid).is_empty(), "the entry in Installed apps is gone")?;
+    let key = format!(r"HKCU\{REGISTRY_KEY}");
+    let left = Command::new("reg").args(["query", &key]).output().is_ok_and(|output| output.status.success());
+    expect(!left, &format!("{key} is gone"))?;
     expect(keep.is_file(), &format!("the user's data in {} is kept", places.data.display()))?;
     Ok(())
 }

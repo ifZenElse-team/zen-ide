@@ -81,7 +81,7 @@ How Zen Toolbox lives on Windows, read in the code:
 
 ## Consequences
 
-- A maintainer on Windows can build and check the installer with Rust, Visual Studio Build Tools
+- A maintainer on Windows can build and check the installer with Rust, the Microsoft C++ Build Tools
   (the MSVC linker, `rc.exe`) and the .NET SDK (for WiX); `docs/building.md` says how.
 - A Windows Installer prompt or SmartScreen warning is expected until the builds are signed.
 - The cross-built `.zip` stays the main download; the installer is labelled a preview.

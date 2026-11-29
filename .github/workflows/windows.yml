@@ -75,8 +75,7 @@ jobs:
         run: |
           $exe = 'target\windows-installer\layout\Zen Toolbox\bin\zen-toolbox.exe'
           (Get-Item $exe).VersionInfo | Format-List CompanyName, ProductName, FileDescription, FileVersion, ProductVersion, LegalCopyright, OriginalFilename
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -like '*Hostx64\x64*' } | Select-Object -First 1
+          $dumpbin = Get-ChildItem "$env:ProgramFiles\Microsoft*\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
           $imports = & $dumpbin.FullName /nologo /dependents $exe
           $imports
           if ($imports -match 'vcruntime|msvcp|ucrtbase') { throw 'the C runtime is not linked statically' }

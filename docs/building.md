@@ -117,7 +117,7 @@ rest of the workspace are not built or tested natively on Windows yet.
 What you need on Windows 10 or 11 (x64):
 
 - Rust through rustup with the MSVC toolchain (the default on Windows);
-- Visual Studio Build Tools with the workload "Desktop development with C++": the linker, and
+- the Microsoft C++ Build Tools with the workload "Desktop development with C++": the linker, and
   `rc.exe` from the Windows SDK for the program's icon and version (set `RC` to its path if the
   build does not find it);
 - for the installer, the .NET SDK (8 or later) and `curl` (Windows has it).
@@ -143,6 +143,10 @@ older one is then refused, uninstalls it and checks that it is gone and that
 `%LOCALAPPDATA%\Zen Toolbox` (the IDEs and settings) is kept. It changes the machine's real install,
 so run it where Zen Toolbox is not installed.
 
+`ZEN_UI_SCREENSHOT` works on Windows as elsewhere, also on a hosted runner without a graphics card:
+there the renderer draws with Direct3D 12 (the default, and `WGPU_BACKEND=dx12`), while
+`WGPU_BACKEND=vulkan` and `gl` find no usable device.
+
 ## How long, and how much space
 
 On a Mac with Apple M5 (10 cores) and `CARGO_BUILD_JOBS=6`, from an empty `target/`:
@@ -151,6 +155,11 @@ On a Mac with Apple M5 (10 cores) and `CARGO_BUILD_JOBS=6`, from an empty `targe
 |---|---|---|
 | `cargo build --release -p go-garden` | 12 min 27 s | 2.6 GB; the program is 119 MB |
 | then `cargo xtask release-build gogarden 0.0.0 --trial` | 4 min 28 s: the bundled plug-ins, the licence notices and the packing; the program was built already | 3.1 GB; the archive is 73 MB, with its bundled plug-ins |
+
+On GitHub's `windows-latest` runner (4 cores), from an empty `target\`: `cargo xtask windows-installer
+build` takes about 22 minutes, nearly all of it the release build of `zen-toolbox.exe` (24 MB; the
+installer is 8 MB); building the tests of the Zen Toolbox crates in debug takes 7 to 9 minutes and
+running them a few seconds.
 
 Each IDE shares most of the build with the others, so a second one takes a fraction of the first.
 A debug build (`cargo run`) compiles faster and takes more space; the whole workspace with its tests
