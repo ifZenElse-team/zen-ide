@@ -113,6 +113,7 @@ fn build(version: &str, out: &Path, package_only: bool) -> Result<(), String> {
     let installer = out.join(installer_name(version));
     println!("==> Packing {}", installer.display());
     run(Command::new(&wix).args(["build", "-nologo", "-arch", "x64", "-o"]).arg(&installer).arg(&source), "wix build")?;
+    let _ = std::fs::remove_file(installer.with_extension("wixpdb"));
     let digest = sha256(&std::fs::read(&installer).map_err(|error| error.to_string())?);
     let name = installer_name(version);
     std::fs::write(out.join(format!("{name}.sha256")), format!("{digest}  {name}\n"))
