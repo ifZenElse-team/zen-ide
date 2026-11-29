@@ -406,6 +406,63 @@ pub fn release_stage(base: &str, token: &str, stage: &str) -> Result<serde_json:
     serde_json::from_str(&body).map_err(|error| error.to_string())
 }
 
+pub const SITE_STAGE_PREFIX: &str = "site-";
+
+pub fn site_stage_problem(stage: &str) -> Option<String> {
+    (!stage.starts_with(SITE_STAGE_PREFIX) || !is_safe_segment(stage)).then(|| {
+        format!(
+            "`{stage}`: a website's stage is named {SITE_STAGE_PREFIX}<...> with letters, digits, '.', '_' and '-' \
+             only, so that it is never a release's stage (ADR-0303)"
+        )
+    })
+}
+
+pub fn site_only_problem(summary: &serde_json::Value) -> Option<String> {
+    let mut held = Vec::new();
+    if !summary["manifest"].is_null() || !summary["manifestBase"].is_null() {
+        held.push("a manifest");
+    }
+    if summary["plugins"] != false || !summary["pluginsBase"].is_null() {
+        held.push("a plug-in catalog");
+    }
+    if summary["changelog"] != false {
+        held.push("changelogs");
+    }
+    if !held.is_empty() {
+        return Some(format!(
+            "the stage holds {} besides the website: a website's publish makes live only a website (ADR-0303)",
+            held.join(", ")
+        ));
+    }
+    if summary["site"] != true {
+        return Some("the stage holds no website (no index.html)".to_owned());
+    }
+    if !summary["released"].is_null() {
+        return Some(format!("the stage was made live already, on {}", summary["released"]));
+    }
+    None
+}
+
+pub fn release_site(base: &str, token: &str, stage: &str) -> Result<serde_json::Value, String> {
+    if let Some(problem) = site_stage_problem(stage) {
+        return Err(format!("{problem}; nothing was made live"));
+    }
+    let summary = stage_summary(base, token, stage)?;
+    if let Some(problem) = site_only_problem(&summary) {
+        return Err(format!("{stage}: {problem}; nothing was made live"));
+    }
+    let answer = release_stage(base, token, stage)?;
+    let mut released = answer.clone();
+    released["released"] = serde_json::Value::Null;
+    if answer["already"] == true || answer["released"].is_null() {
+        return Err(format!("{stage}: the server did not make it live now: {answer}"));
+    }
+    if let Some(problem) = site_only_problem(&released) {
+        return Err(format!("{stage}: the server answered that {problem}: {answer}"));
+    }
+    Ok(answer)
+}
+
 pub fn check_credentials(base: &str, token: &str, secret_key: &str) -> Result<(), String> {
     let base = base.trim_end_matches('/');
     let probe = Manifest { schema: SCHEMA, products: Vec::new() }.to_bytes();
@@ -672,4 +729,45 @@ fn upload_some(base: &str, token: &str, uploads: &[Upload], jobs: usize) -> Resu
     }
     let sent = sent.into_inner();
     Ok((sent, uploads.len() - sent))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn site_only() -> serde_json::Value {
+        serde_json::json!({
+            "stage": "site-c0ffee-p1-1", "manifest": null, "manifestBase": null, "plugins": false,
+            "pluginsBase": null, "changelog": false, "site": true, "released": null
+        })
+    }
+
+    #[test]
+    fn a_website_stage_has_a_name_no_release_uses() {
+        assert_eq!(site_stage_problem("site-0123456789ab-p9001-1"), None);
+        for bad in ["v26.11.12-p9001", "current", "site", "site-../x", "site-a/b", "", "site-a b"] {
+            assert!(site_stage_problem(bad).is_some(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_a_stage_that_holds_nothing_but_a_website_is_made_live_by_a_website_publish() {
+        assert_eq!(site_only_problem(&site_only()), None);
+        for (field, value, said) in [
+            ("manifest", serde_json::json!([{ "id": "gogarden", "versions": ["26.11.12"] }]), "a manifest"),
+            ("manifestBase", serde_json::json!("none"), "a manifest"),
+            ("plugins", serde_json::json!(true), "a plug-in catalog"),
+            ("pluginsBase", serde_json::json!("ab"), "a plug-in catalog"),
+            ("changelog", serde_json::json!(true), "changelogs"),
+            ("changelog", serde_json::Value::Null, "changelogs"),
+            ("site", serde_json::json!(false), "no website"),
+            ("released", serde_json::json!("2026-11-29"), "made live already"),
+        ] {
+            let mut summary = site_only();
+            summary[field] = value;
+            let problem = site_only_problem(&summary).unwrap_or_else(|| panic!("{field}"));
+            assert!(problem.contains(said), "{field}: {problem}");
+        }
+        assert!(site_only_problem(&serde_json::json!({})).is_some(), "an answer without the fields is refused");
+    }
 }

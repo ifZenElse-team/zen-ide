@@ -226,6 +226,16 @@ enum Command {
         #[arg(long)]
         stage: String,
     },
+    /// Make live a stage that holds only a website, refusing any stage that holds a manifest, a
+    /// plug-in catalog or changelogs, or is not named site-<...> (ADR-0303).
+    ReleaseSite {
+        /// The server's base URL.
+        #[arg(long, env = "ZEN_RELEASES_SERVER", default_value = "http://127.0.0.1:8787")]
+        server: String,
+        /// The stage's name, site-<...>.
+        #[arg(long)]
+        stage: String,
+    },
     /// Upload an artifact and publish it in the signed manifest.
     Publish {
         /// The server's base URL.
@@ -500,6 +510,12 @@ fn run(cli: Cli) -> Result<(), String> {
         Command::ReleaseStage { server, stage } => {
             let token = token().ok_or("set ZEN_RELEASES_TOKEN to the server's upload token")?;
             let summary = zen_releases::publish::release_stage(&server, &token, &stage)?;
+            println!("{}", serde_json::to_string_pretty(&summary).map_err(|error| error.to_string())?);
+            Ok(())
+        }
+        Command::ReleaseSite { server, stage } => {
+            let token = token().ok_or("set ZEN_RELEASES_TOKEN to the server's upload token")?;
+            let summary = zen_releases::publish::release_site(&server, &token, &stage)?;
             println!("{}", serde_json::to_string_pretty(&summary).map_err(|error| error.to_string())?);
             Ok(())
         }

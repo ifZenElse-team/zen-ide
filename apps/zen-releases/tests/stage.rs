@@ -2,8 +2,8 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use zen_releases::publish::{
-    PluginPublication, Publication, current, publish, publish_plugin, release_stage, stage_changelog, stage_site,
-    stage_summary,
+    PluginPublication, Publication, current, publish, publish_plugin, release_site, release_stage, stage_changelog,
+    stage_site, stage_summary,
 };
 use zen_releases::server::{Config, serve};
 
@@ -576,4 +576,52 @@ fn a_data_folder_the_server_cannot_write_stops_it_at_start() {
     let Err(error) = zen_releases::server::router(config) else { panic!("an unwritable data folder was accepted") };
     assert!(error.contains("site") && error.contains("not writable") && error.contains("chown"), "{error}");
     std::fs::set_permissions(&site, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn a_website_publish_switches_only_the_website_and_leaves_every_document_as_it_was() {
+    let data = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let (secret, public) = zen_update::key_pair_from_seed([12; 32]);
+    let base = start_server(data.path(), &public);
+    ide(&base, &secret, files.path(), "gogarden", "26.10.3", None);
+    let changelog = br#"{"schema": 1, "changelogs": [{"id": "gogarden"}]}"#;
+    stage_changelog(&base, TOKEN, None, changelog).unwrap();
+    let release = "v26.10.3-p1";
+    let first = files.path().join("first");
+    website(&first, "first");
+    stage_site(&base, TOKEN, release, &first).unwrap();
+    release_stage(&base, TOKEN, release).unwrap();
+    let live = |name: &str| get(&format!("{base}/releases/{name}"));
+    let before: Vec<_> =
+        ["manifest.json", "manifest.json.sig", "changelog.json"].iter().map(|name| live(name)).collect();
+
+    let pending = "v26.10.4-p2";
+    ide(&base, &secret, files.path(), "gogarden", "26.10.4", Some(pending));
+    stage_site(&base, TOKEN, pending, &first).unwrap();
+    let refused = release_site(&base, TOKEN, pending).unwrap_err();
+    assert!(refused.contains("site-<...>") && refused.contains("nothing was made live"), "{refused}");
+    let disguised = "site-disguised";
+    stage_changelog(&base, TOKEN, Some(disguised), changelog).unwrap();
+    stage_site(&base, TOKEN, disguised, &first).unwrap();
+    let refused = release_site(&base, TOKEN, disguised).unwrap_err();
+    assert!(refused.contains("changelogs besides the website"), "{refused}");
+    assert!(release_site(&base, TOKEN, "site-empty").unwrap_err().contains("no website"));
+
+    let stage = "site-0123456789ab-p3-1";
+    let second = files.path().join("second");
+    website(&second, "second");
+    stage_site(&base, TOKEN, stage, &second).unwrap();
+    let released = release_site(&base, TOKEN, stage).unwrap();
+    assert!(released["released"].is_string(), "{released}");
+    assert_eq!(std::fs::read_to_string(data.path().join("site/current/index.html")).unwrap(), "<title>second</title>");
+    let after: Vec<_> =
+        ["manifest.json", "manifest.json.sig", "changelog.json"].iter().map(|name| live(name)).collect();
+    assert_eq!(before, after, "the manifest, its signature and the changelogs are byte for byte the same");
+    assert_eq!(versions(&base, &public, "gogarden"), ["26.10.3"], "the pending release stays pending");
+    assert!(
+        get(&format!("{base}/releases/staged-site/{release}/index.html")).is_some(),
+        "the previous website is kept"
+    );
+    assert!(release_site(&base, TOKEN, stage).unwrap_err().contains("made live already"));
 }
