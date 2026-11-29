@@ -31,7 +31,7 @@
         <li class="wide"><a href="/#products">Products</a></li>
         <li><a href="/docs/">Docs</a></li>
         <li class="wide"><a href="/changelog.html" aria-current="page">Changelog</a></li>
-        <li class="roomy"><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
+        <li class="roomy"><a href="https://github.com/ifZenElse-team/zen-ide" target="_blank" rel="noopener noreferrer">GitHub<span class="visually-hidden"> (opens in a new tab)</span><svg class="ext" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
       </ul>
     </nav>
     <button type="button" class="theme-toggle" data-theme-toggle data-choice="system" aria-label="Theme: System. Switch to Light" title="Theme: System. Switch to Light">
@@ -61,8 +61,8 @@
       <li><a href="/docs/">Documentation</a></li>
       <li><a href="/changelog.html">Changelog</a></li>
       <li><a href="/privacy/">Privacy</a></li>
-      <li><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
-      <li><a href="https://github.com/ifZenElse-team/zen-ide#license">Licence</a></li>
+      <li><a href="https://github.com/ifZenElse-team/zen-ide" target="_blank" rel="noopener noreferrer">GitHub<span class="visually-hidden"> (opens in a new tab)</span><svg class="ext" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+      <li><a href="https://github.com/ifZenElse-team/zen-ide#license" target="_blank" rel="noopener noreferrer">Licence<span class="visually-hidden"> (opens in a new tab)</span><svg class="ext" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
     </ul>
     <p>Zen IDE is made by <strong>ifzenelse</strong>. Code licensed under MIT or Apache-2.0, at your option.</p>
     <p class="legal">Rust is a trademark of the Rust Foundation. Oracle, Java, MySQL, and NetSuite are registered trademarks of Oracle and/or its affiliates. Kotlin® is a registered trademark of the Kotlin Foundation. Other names may be trademarks of their respective owners. Zen IDE is an independent project and is not affiliated with, sponsored by or endorsed by any of them or by any other IDE vendor.</p>
@@ -85,6 +85,15 @@
     return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  // Every link of the notes is built here: a link to another host opens in a new tab and says so.
+  function link(href, text) {
+    var host = /^https?:\/\/([^\/?#]+)/i.exec(href);
+    if (!host || host[1].toLowerCase() === "ide.ifzenelse.space") return '<a href="' + href + '">' + text + "</a>";
+    return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text +
+      '<span class="visually-hidden"> (opens in a new tab)</span>' + EXTERNAL_ICON + "</a>";
+  }
+  var EXTERNAL_ICON = '<svg class="ext" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   // Inline Markdown on escaped text; code spans are set aside first so that nothing inside them changes.
   function inline(text) {
     var codes = [];
@@ -95,7 +104,7 @@
     html = html
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
-      .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]*)\)/g, '<a href="$2">$1</a>');
+      .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]*)\)/g, function (_, text, href) { return link(href, text); });
     return html.replace(/\u0000(\d+)\u0000/g, function (_, index) { return codes[Number(index)]; });
   }
 

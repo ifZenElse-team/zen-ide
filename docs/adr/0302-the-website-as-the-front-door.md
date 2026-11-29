@@ -57,12 +57,16 @@ to be reconsidered as a whole, and said that the mascot is superfluous there.
    indigo behind chips and the current chapter. Translucency and press feedback have fallbacks for
    `prefers-reduced-transparency`, `prefers-contrast: more` and `prefers-reduced-motion`. There are
    no scroll effects and no looping animation.
-6. **Nothing from elsewhere.** The pages load nothing from another host: no fonts, scripts,
+6. **Links to other sites open in a new tab** (`target="_blank"`, `rel="noopener noreferrer"`), with a
+   visually hidden "(opens in a new tab)" and, except on buttons, a small arrow; links within the
+   site, `https://ide.ifzenelse.space` included, stay in the tab. The static pages carry it in
+   their HTML, the guide's builder and the changelog's renderer decide it from the address.
+7. **Nothing from elsewhere.** The pages load nothing from another host: no fonts, scripts,
    stylesheets or analytics. The install commands are in the HTML and work without JavaScript; the
    script only finds the newest downloads in `/releases/manifest.json` and picks the visitor's
    system. A test in `xtask/src/site.rs` checks the shared stylesheet, the absence of external
    resources and fonts, the skip link and the independence notice on every page.
-7. **The picture is real.** The product picture is a snapshot of an IDE's own window
+8. **The picture is real.** The product picture is a snapshot of an IDE's own window
    (`ZEN_UI_SCREENSHOT`, [docs/behaviour.md](../behaviour.md)) on a neutral sample project, in the
    light and the dark theme; never a mock-up.
 

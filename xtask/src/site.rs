@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use pulldown_cmark::{Options, Parser, html};
+use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, TagEnd, html};
 use regex::Regex;
 
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([^\]]*)\]\([^)]*\)").expect("a valid pattern"));
@@ -72,8 +72,35 @@ fn page(slug: String, text: &str) -> Option<Page> {
     let summary = rest.trim_start().split("\n\n").next().unwrap_or_default().replace('\n', " ");
     let summary = LINK.replace_all(&summary, "$1").replace(['*', '`'], "").trim().to_owned();
     let mut body = String::new();
-    html::push_html(&mut body, Parser::new_ext(rest, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH));
+    let mut external = Vec::new();
+    let events =
+        Parser::new_ext(rest, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH).map(|event| match event {
+            Event::Start(Tag::Link { dest_url, title, .. }) if is_external(&dest_url) => {
+                external.push(true);
+                let title = if title.is_empty() { String::new() } else { format!(" title=\"{}\"", escape(&title)) };
+                Event::Html(CowStr::from(format!("<a href=\"{}\"{title}{NEW_TAB}>", escape(&dest_url))))
+            }
+            Event::Start(Tag::Link { .. }) => {
+                external.push(false);
+                event
+            }
+            Event::End(TagEnd::Link) if external.pop() == Some(true) => {
+                Event::Html(CowStr::from(format!("{NEW_TAB_NOTE}</a>")))
+            }
+            other => other,
+        });
+    html::push_html(&mut body, events);
     Some(Page { slug, title, summary, body })
+}
+
+const NEW_TAB: &str = " target=\"_blank\" rel=\"noopener noreferrer\"";
+
+const NEW_TAB_NOTE: &str = "<span class=\"visually-hidden\"> (opens in a new tab)</span><svg class=\"ext\" viewBox=\"0 0 12 12\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 2.5h5v5M9.5 2.5 3 9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
+
+fn is_external(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")) else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    !host.eq_ignore_ascii_case("ide.ifzenelse.space")
 }
 
 fn shortcuts_page() -> Result<Page, String> {
@@ -203,7 +230,7 @@ const TEMPLATE: &str = r##"<!doctype html>
         <li class="wide"><a href="/#products">Products</a></li>
         <li><a href="/docs/" aria-current="page">Docs</a></li>
         <li class="wide"><a href="/changelog.html">Changelog</a></li>
-        <li class="roomy"><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
+        <li class="roomy"><a href="https://github.com/ifZenElse-team/zen-ide" target="_blank" rel="noopener noreferrer">GitHub<span class="visually-hidden"> (opens in a new tab)</span><svg class="ext" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
       </ul>
     </nav>
     <button type="button" class="theme-toggle" data-theme-toggle data-choice="system" aria-label="Theme: System. Switch to Light" title="Theme: System. Switch to Light">
@@ -236,8 +263,8 @@ const TEMPLATE: &str = r##"<!doctype html>
       <li><a href="/docs/">Documentation</a></li>
       <li><a href="/changelog.html">Changelog</a></li>
       <li><a href="/privacy/">Privacy</a></li>
-      <li><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
-      <li><a href="https://github.com/ifZenElse-team/zen-ide#license">Licence</a></li>
+      <li><a href="https://github.com/ifZenElse-team/zen-ide" target="_blank" rel="noopener noreferrer">GitHub<span class="visually-hidden"> (opens in a new tab)</span><svg class="ext" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+      <li><a href="https://github.com/ifZenElse-team/zen-ide#license" target="_blank" rel="noopener noreferrer">Licence<span class="visually-hidden"> (opens in a new tab)</span><svg class="ext" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
     </ul>
     <p>Zen IDE is made by <strong>ifzenelse</strong>. Code licensed under MIT or Apache-2.0, at your option.</p>
     <p class="legal">Rust is a trademark of the Rust Foundation. Oracle, Java, MySQL, and NetSuite are registered trademarks of Oracle and/or its affiliates. Kotlin® is a registered trademark of the Kotlin Foundation. Other names may be trademarks of their respective owners. Zen IDE is an independent project and is not affiliated with, sponsored by or endorsed by any of them or by any other IDE vendor.</p>
@@ -384,6 +411,52 @@ mod tests {
         }
         let rows = page.lines().filter(|line| line.contains("| `cargo run -p ")).count();
         assert_eq!(rows, crate::release::IDES.len() + 2, "the IDEs, Zen Toolbox and Zen CLI, nothing else");
+    }
+
+    fn assert_links(html: &str, file: &str) -> usize {
+        let mut outside = 0;
+        for tag in html.split("<a ").skip(1) {
+            let (open, rest) = tag.split_once('>').unwrap_or_default();
+            let Some(href) = open.split("href=\"").nth(1).and_then(|rest| rest.split('"').next()) else { continue };
+            if href.contains('\'') {
+                continue;
+            }
+            if is_external(href) {
+                outside += 1;
+                assert!(open.contains("target=\"_blank\""), "{file}: {href} opens in a new tab");
+                assert!(open.contains("rel=\"noopener"), "{file}: {href} has rel noopener");
+                let text = rest.split("</a>").next().unwrap_or_default();
+                assert!(text.contains("(opens in a new tab)"), "{file}: {href} says so to a screen reader");
+            } else {
+                assert!(!open.contains("target="), "{file}: {href} is on this site and stays in the tab");
+            }
+        }
+        outside
+    }
+
+    #[test]
+    fn links_to_other_sites_open_in_a_new_tab_and_say_so() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let site = root.join("deploy/releases/site");
+        for file in ["index.html", "changelog.html", "privacy/index.html"] {
+            let html = std::fs::read_to_string(site.join(file)).unwrap();
+            assert!(assert_links(&html, file) > 0, "{file}: the GitHub links at least");
+        }
+        let pages = read_guide(&root.join("docs/guide")).unwrap();
+        let kotlin = pages.iter().position(|page| page.slug == "kotlin").unwrap();
+        let chapter = layout(&pages, Some(kotlin), &pages[kotlin].body);
+        assert!(assert_links(&chapter, "docs/kotlin.html") > 3, "the chapter's own links to other sites");
+        let one = page("x".to_owned(), "# X\n\n[here](https://ide.ifzenelse.space/privacy/), [there](https://example.com/a?b#c) and [near](other.html).\n").unwrap();
+        assert_eq!(assert_links(&one.body, "a page"), 1);
+        let changelog = std::fs::read_to_string(site.join("changelog.html")).unwrap();
+        let script = changelog.split("<script>").last().unwrap_or_default();
+        assert_eq!(
+            script.matches("<a href=").count(),
+            4,
+            "two in the helper for the notes' links, two to anchors of this page"
+        );
+        assert_eq!(script.matches("target=\"_blank\" rel=\"noopener noreferrer\"").count(), 1);
+        assert!(script.contains("function (_, text, href) { return link(href, text); }"));
     }
 
     #[test]

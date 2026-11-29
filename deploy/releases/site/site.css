@@ -769,3 +769,4 @@ html:not(.js) .theme-toggle { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle:active { transform: none; }
 }
+.ext { display: inline-block; width: 0.6875em; height: 0.6875em; margin-left: 0.1875em; vertical-align: 0.0625em; opacity: 0.75; }
