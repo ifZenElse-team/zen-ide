@@ -210,7 +210,8 @@ impl Dictionary {
 
 fn doubled(stem: &str) -> bool {
     let bytes = stem.as_bytes();
-    bytes.len() >= 2 && bytes[bytes.len() - 1] == bytes[bytes.len() - 2] && !b"aeiou".contains(&bytes[bytes.len() - 1])
+    let last = bytes.last().copied().unwrap_or_default();
+    bytes.len() >= 2 && last.is_ascii_alphabetic() && bytes[bytes.len() - 2] == last && !b"aeiou".contains(&last)
 }
 
 fn normalized<I, S>(words: I) -> Vec<String>
@@ -258,7 +259,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<String>, String> {
         let end = tail.iter().position(|byte| *byte == b'\n').ok_or("a word without its end")?;
         let suffix = std::str::from_utf8(&tail[..end]).map_err(|error| error.to_string())?;
         let shared = usize::from(shared);
-        if shared > previous.len() {
+        if !previous.is_char_boundary(shared) {
             return Err("a word shares more than the word before it has".to_owned());
         }
         let word = format!("{}{suffix}", &previous[..shared]);
