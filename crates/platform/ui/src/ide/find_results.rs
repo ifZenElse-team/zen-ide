@@ -643,18 +643,18 @@ impl ResultsTab {
         child.spacing_mut().item_spacing.x = 8.0;
         let done = self.tree.as_ref().is_some_and(|tree| tree.info.done);
         let selected = done && self.tree.as_ref().is_some_and(|tree| tree.selected.is_some());
-        let button = |text: String| {
-            egui::Button::new(egui::RichText::new(text).font(theme::regular(13.0)).color(p.text))
+        let button = |ui: &mut Ui, enabled: bool, text: String| {
+            let button = egui::Button::new(egui::RichText::new(text).font(theme::regular(13.0)).color(p.text))
                 .min_size(vec2(0.0, 28.0))
-                .corner_radius(6)
-                .stroke(Stroke::new(1.0, p.button_border))
+                .corner_radius(6);
+            super::form::outlined(ui, enabled, button, p.button_border)
         };
-        let response = child.add_enabled(selected, button(t!("ide-results-replace-selected")));
+        let response = button(&mut child, selected, t!("ide-results-replace-selected"));
         hint(&child, &response, &t!("ide-results-replace-selected"), Some("⌥L"), Side::Below);
         if response.clicked() {
             actions.push(self.replace_selected());
         }
-        let response = child.add_enabled(done, button(t!("ide-results-replace-all")));
+        let response = button(&mut child, done, t!("ide-results-replace-all"));
         hint(&child, &response, &t!("ide-results-replace-all"), Some("⌥D"), Side::Below);
         if response.clicked() {
             actions.push(command("search.results.replace", json!({ "tab": self.id, "nodes": ["found"] })));
@@ -1006,16 +1006,7 @@ impl IdeView {
                     if ui.add(go_on).clicked() {
                         choice = Some(true);
                     }
-                    let abort = egui::Button::new(
-                        egui::RichText::new(t!("ide-fif-too-many-abort"))
-                            .font(theme::regular(13.0))
-                            .color(palette.text),
-                    )
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, palette.button_border));
-                    if ui.add(abort).clicked() {
+                    if super::vcs::secondary_button(ui, &palette, &t!("ide-fif-too-many-abort")).clicked() {
                         choice = Some(false);
                     }
                 });

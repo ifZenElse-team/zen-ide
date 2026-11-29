@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use egui::text::CCursorRange;
-use egui::{Color32, Key, Stroke, Ui, vec2};
+use egui::{Key, Stroke, Ui, vec2};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use zen_core::{DispatchError, Registry, Session};
@@ -270,26 +270,13 @@ impl Form {
                 if response.clicked() {
                     action = Some(RenameAction::Refactor(self.text.trim().to_owned()));
                 }
-                let cancel = egui::Button::new(
-                    egui::RichText::new(t!("ide-rename-cancel")).font(theme::regular(13.0)).color(p.text),
-                )
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border));
-                let response = ui.add(cancel);
+                let response = super::vcs::secondary_button(ui, p, &t!("ide-rename-cancel"));
                 self.buttons[1] = response.rect;
                 if response.clicked() {
                     action = Some(RenameAction::Cancel);
                 }
-                let preview = egui::Button::new(
-                    egui::RichText::new(t!("ide-rename-preview")).font(theme::regular(13.0)).color(p.text),
-                )
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border));
-                let response = ui.add_enabled(valid, preview);
+                let response =
+                    ui.add_enabled_ui(valid, |ui| super::vcs::secondary_button(ui, p, &t!("ide-rename-preview"))).inner;
                 self.buttons[2] = response.rect;
                 if response.clicked() {
                     action = Some(RenameAction::Preview(self.text.trim().to_owned()));

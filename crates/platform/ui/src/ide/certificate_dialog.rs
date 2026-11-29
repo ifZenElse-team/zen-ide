@@ -1,4 +1,4 @@
-use egui::{Color32, Stroke, Ui, vec2};
+use egui::{Ui, vec2};
 use zen_i18n::t;
 use zen_net::trust::Untrusted;
 
@@ -44,14 +44,7 @@ pub(super) fn show(ui: &mut Ui, p: &IdePalette, untrusted: &Untrusted) -> Option
                 if ui.add(reject).clicked() {
                     choice = Some(false);
                 }
-                let accept = egui::Button::new(
-                    egui::RichText::new(t!("ide-certificate-accept")).font(theme::regular(13.0)).color(p.text),
-                )
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border));
-                if ui.add(accept).clicked() {
+                if super::vcs::secondary_button(ui, p, &t!("ide-certificate-accept")).clicked() {
                     choice = Some(true);
                 }
             });

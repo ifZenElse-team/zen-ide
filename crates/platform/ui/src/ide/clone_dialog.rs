@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use egui::{Align, Color32, Layout, RichText, Role, Sense, Stroke, Ui, vec2};
+use egui::{Align, Layout, RichText, Role, Sense, Ui, vec2};
 use serde_json::{Value, json};
 use zen_i18n::t;
 
@@ -301,13 +301,7 @@ impl CloneDialog {
                 if ui.add_enabled(ready, clone).clicked() {
                     self.start(dispatch);
                 }
-                let cancel =
-                    egui::Button::new(RichText::new(t!("settings-cancel")).font(theme::regular(13.0)).color(p.text))
-                        .min_size(vec2(84.0, 30.0))
-                        .corner_radius(6)
-                        .fill(Color32::TRANSPARENT)
-                        .stroke(Stroke::new(1.0, p.button_border));
-                if ui.add(cancel).clicked() && self.cancel(dispatch) {
+                if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() && self.cancel(dispatch) {
                     *outcome = Some(Outcome::Cancelled);
                 }
             });

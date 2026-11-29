@@ -1,4 +1,4 @@
-use egui::{Color32, Key, Stroke, Ui, vec2};
+use egui::{Color32, Key, Ui, vec2};
 use serde_json::{Value, json};
 use zen_i18n::t;
 
@@ -54,17 +54,16 @@ fn show(ui: &mut Ui, p: &IdePalette, percent: u16) -> Option<Choice> {
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.label(egui::RichText::new(t!("ide-zoom-title")).font(theme::semibold(15.0)).color(p.text));
         ui.add_space(14.0);
-        let step = |text: &str| {
-            egui::Button::new(egui::RichText::new(text).font(theme::regular(15.0)).color(p.text))
+        let step = |ui: &mut Ui, enabled: bool, text: &str| {
+            let button = egui::Button::new(egui::RichText::new(text).font(theme::regular(15.0)).color(p.text))
                 .min_size(vec2(36.0, 30.0))
                 .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border))
+                .fill(Color32::TRANSPARENT);
+            super::form::outlined(ui, enabled, button, p.button_border)
         };
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
-            let out =
-                ui.add_enabled(percent > IDE_ZOOM_PRESETS[0], step("−")).on_hover_text(t!("keymap-view-ideZoom-out"));
+            let out = step(ui, percent > IDE_ZOOM_PRESETS[0], "−").on_hover_text(t!("keymap-view-ideZoom-out"));
             if out.clicked() {
                 choice = Some(Choice::Out);
             }
@@ -72,7 +71,7 @@ fn show(ui: &mut Ui, p: &IdePalette, percent: u16) -> Option<Choice> {
                 egui::RichText::new(t!("ide-zoom-percent", percent = percent)).font(theme::regular(14.0)).color(p.text);
             ui.add_sized(vec2(64.0, 30.0), egui::Label::new(shown));
             let last = IDE_ZOOM_PRESETS[IDE_ZOOM_PRESETS.len() - 1];
-            let zoom_in = ui.add_enabled(percent < last, step("+")).on_hover_text(t!("keymap-view-ideZoom-in"));
+            let zoom_in = step(ui, percent < last, "+").on_hover_text(t!("keymap-view-ideZoom-in"));
             if zoom_in.clicked() {
                 choice = Some(Choice::In);
             }
@@ -89,13 +88,13 @@ fn show(ui: &mut Ui, p: &IdePalette, percent: u16) -> Option<Choice> {
             if ui.add(close).clicked() {
                 choice = Some(Choice::Close);
             }
-            let reset =
-                egui::Button::new(egui::RichText::new(t!("ide-zoom-reset")).font(theme::regular(13.0)).color(p.text))
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-            if ui.add_enabled(percent != DEFAULT_IDE_ZOOM, reset).clicked() {
+            if ui
+                .add_enabled_ui(percent != DEFAULT_IDE_ZOOM, |ui| {
+                    super::vcs::secondary_button(ui, p, &t!("ide-zoom-reset"))
+                })
+                .inner
+                .clicked()
+            {
                 choice = Some(Choice::Reset);
             }
         });
