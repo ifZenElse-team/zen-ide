@@ -469,9 +469,34 @@ fn a_generator_that_panics_fails_its_job_instead_of_hanging() {
 
 #[test]
 fn a_tilde_is_the_home_folder() {
-    assert_eq!(expanded("~/work"), home().join("work"));
-    assert_eq!(expanded("~"), home());
+    let home = zen_env::home_dir().unwrap();
+    assert_eq!(expanded("~/work"), home.join("work"));
+    assert_eq!(expanded("~"), home);
     assert_eq!(expanded("/abs/~"), PathBuf::from("/abs/~"));
+}
+
+fn windows_without_home(name: &str) -> Option<std::ffi::OsString> {
+    (name == "USERPROFILE").then(|| r"C:\Users\owner".into())
+}
+
+#[test]
+fn the_default_location_is_a_full_path_in_the_home_folder_that_passes_the_check() {
+    for home in [zen_env::home_dir(), None] {
+        let folder = projects_folder(home).join(FIRST_NAME);
+        assert!(folder.is_absolute(), "{}", folder.display());
+        assert_eq!(check_location(&folder.to_string_lossy()).problem, None, "{}", folder.display());
+    }
+    let windows = projects_folder(zen_env::home_dir_from(windows_without_home, true));
+    assert!(windows.starts_with(r"C:\Users\owner"), "{}", windows.display());
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_the_default_location_is_under_the_user_profile_with_its_separators() {
+    let folder = projects_folder(zen_env::home_dir_from(windows_without_home, true)).join(FIRST_NAME);
+    assert_eq!(folder.to_string_lossy(), r"C:\Users\owner\Projects\untitled");
+    assert_eq!(check_location(&folder.to_string_lossy()).problem, None);
+    assert_eq!(zen_env::with_tilde_in(&folder, Some(std::path::Path::new(r"C:\Users\owner"))), r"~\Projects\untitled");
 }
 
 #[test]

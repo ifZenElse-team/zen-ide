@@ -148,18 +148,12 @@ fn failure(error: DispatchError) -> String {
 }
 
 fn expand(path: &str) -> PathBuf {
-    let path = path.trim();
-    match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
-        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
-        _ => PathBuf::from(path),
-    }
+    zen_env::expand_home(path.trim())
 }
 
 fn default_export_path() -> String {
-    std::env::var_os("HOME").map_or_else(
-        || "settings.zip".to_owned(),
-        |home| PathBuf::from(home).join("settings.zip").display().to_string(),
-    )
+    zen_env::home_dir()
+        .map_or_else(|| "settings.zip".to_owned(), |home| home.join("settings.zip").display().to_string())
 }
 
 fn parse_components(params: &Value) -> Result<Option<Vec<Component>>, String> {

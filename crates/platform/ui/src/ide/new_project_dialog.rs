@@ -1460,12 +1460,7 @@ fn search_id(ui: &Ui) -> Id {
 }
 
 fn from_home(text: &str) -> PathBuf {
-    match text.strip_prefix("~/") {
-        Some(rest) => {
-            std::env::var_os("HOME").map_or_else(|| PathBuf::from(text), |home| PathBuf::from(home).join(rest))
-        }
-        None => PathBuf::from(text),
-    }
+    zen_env::expand_home(text.trim())
 }
 
 #[cfg(not(target_arch = "wasm32"))]

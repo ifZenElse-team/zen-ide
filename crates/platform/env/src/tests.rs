@@ -140,3 +140,59 @@ fn the_environment_is_read_once_in_the_background_and_used_only_while_on() {
     set_enabled(true);
     assert!(current().is_some());
 }
+
+fn environment(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<OsString> {
+    let pairs: Vec<(String, OsString)> =
+        pairs.iter().map(|(name, value)| ((*name).to_owned(), OsString::from(value))).collect();
+    move |name| pairs.iter().find(|(found, _)| found == name).map(|(_, value)| value.clone())
+}
+
+#[test]
+fn on_windows_the_home_folder_is_the_user_profile_even_without_home() {
+    let windows = environment(&[("USERPROFILE", r"C:\Users\owner"), ("HOMEDRIVE", "D:"), ("HOMEPATH", r"\other")]);
+    assert_eq!(home_dir_from(windows, true), Some(PathBuf::from(r"C:\Users\owner")));
+    let drive_and_path = environment(&[("HOMEDRIVE", "C:"), ("HOMEPATH", r"\Users\owner"), ("HOME", "/c/msys")]);
+    assert_eq!(home_dir_from(drive_and_path, true), Some(PathBuf::from(r"C:\Users\owner")));
+    assert_eq!(home_dir_from(environment(&[("HOME", "/c/msys")]), true), None);
+    assert_eq!(home_dir_from(environment(&[("USERPROFILE", ""), ("HOMEDRIVE", "C:")]), true), None);
+}
+
+#[test]
+fn elsewhere_the_home_folder_is_home_and_nothing_else() {
+    assert_eq!(home_dir_from(environment(&[("HOME", "/Users/owner")]), false), Some(PathBuf::from("/Users/owner")));
+    assert_eq!(home_dir_from(environment(&[("USERPROFILE", r"C:\Users\owner")]), false), None);
+    assert_eq!(home_dir_from(environment(&[("HOME", "")]), false), None);
+}
+
+#[test]
+fn the_home_folder_of_this_process_is_never_the_root() {
+    let home = home_dir().unwrap();
+    assert!(home.is_absolute());
+    assert!(home.parent().is_some());
+}
+
+#[test]
+fn a_tilde_stands_for_the_home_folder_both_ways() {
+    let home = Path::new("/Users/owner");
+    let folder = home.join("Projects").join("untitled");
+    assert_eq!(expand_home_in("~", Some(home)), home);
+    assert_eq!(expand_home_in("~/Projects/untitled", Some(home)), folder);
+    assert_eq!(expand_home_in("~owner/x", Some(home)), PathBuf::from("~owner/x"));
+    assert_eq!(expand_home_in("~/x", None), PathBuf::from("~/x"));
+    assert_eq!(expand_home_in("/opt/x", Some(home)), PathBuf::from("/opt/x"));
+    let written = with_tilde_in(&folder, Some(home));
+    assert_eq!(written, format!("~{0}Projects{0}untitled", std::path::MAIN_SEPARATOR));
+    assert_eq!(expand_home_in(&written, Some(home)), folder);
+    assert_eq!(with_tilde_in(home, Some(home)), "~");
+    assert_eq!(with_tilde_in(Path::new("/opt/x"), Some(home)), "/opt/x");
+    assert_eq!(with_tilde_in(Path::new("/Users/owner2/x"), Some(home)), "/Users/owner2/x");
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_a_tilde_takes_either_separator() {
+    let home = Path::new(r"C:\Users\owner");
+    assert_eq!(expand_home_in(r"~\Projects", Some(home)), home.join("Projects"));
+    assert_eq!(expand_home_in("~/Projects", Some(home)), home.join("Projects"));
+    assert_eq!(with_tilde_in(&home.join("Projects"), Some(home)), r"~\Projects");
+}

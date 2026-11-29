@@ -84,7 +84,7 @@ fn remember(session: &mut Session, remembered: Remembered) -> Result<(), Command
 }
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
+    zen_env::home_dir().unwrap_or_else(std::env::temp_dir)
 }
 
 fn failed(error: &DbError) -> CommandError {

@@ -110,7 +110,7 @@ fn refused(message: String) -> CommandError {
 }
 
 fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").filter(|home| !home.is_empty()).map(PathBuf::from)
+    zen_env::home_dir()
 }
 
 pub fn dbeaver_workspace() -> Option<PathBuf> {

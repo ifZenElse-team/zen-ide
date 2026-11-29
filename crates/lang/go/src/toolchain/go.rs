@@ -25,7 +25,7 @@ impl Environment {
             goroot: var("GOROOT").map(PathBuf::from),
             gopath: list("GOPATH"),
             gobin: var("GOBIN").map(PathBuf::from),
-            home: var("HOME").map(PathBuf::from),
+            home: zen_env::home_dir(),
             install_folders: [
                 "/usr/local/go",
                 "/opt/homebrew/opt/go/libexec",
@@ -41,7 +41,7 @@ impl Environment {
                 Some(value) => Some(PathBuf::from(value)),
                 None => go_env_file(
                     std::env::consts::OS,
-                    var("HOME").map(PathBuf::from).as_deref(),
+                    zen_env::home_dir().as_deref(),
                     var("XDG_CONFIG_HOME").map(PathBuf::from).as_deref(),
                     var("APPDATA").map(PathBuf::from).as_deref(),
                 ),

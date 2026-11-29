@@ -681,7 +681,7 @@ pub fn search_folders() -> Vec<PathBuf> {
     folders.extend(
         std::env::var_os("PATH").map(|value| std::env::split_paths(&value).collect::<Vec<_>>()).unwrap_or_default(),
     );
-    let home = std::env::var_os("HOME").filter(|home| !home.is_empty()).map(PathBuf::from);
+    let home = zen_env::home_dir();
     folders.extend(usual_folders(home.as_deref()));
     let mut unique = Vec::new();
     for folder in folders {

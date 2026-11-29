@@ -8080,10 +8080,7 @@ fn folder_of(path: &Path) -> PathBuf {
 }
 
 fn home_relative(path: &Path) -> String {
-    match std::env::var_os("HOME").map(PathBuf::from) {
-        Some(home) if path.starts_with(&home) => format!("~/{}", path.strip_prefix(&home).unwrap_or(path).display()),
-        _ => path.display().to_string(),
-    }
+    zen_env::with_tilde(path)
 }
 
 fn git_branch(project: &Path) -> Option<String> {
