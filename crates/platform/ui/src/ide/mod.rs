@@ -234,6 +234,33 @@ pub use workspace_host::WorkspaceView;
 
 const PALETTE_ID: &str = "zen-ide-palette";
 
+const CONTROL_PRESSED: f32 = 0.1;
+const CONTROL_BORDER_HOVER: f32 = 0.2;
+const CONTROL_SELECTED_HOVER: f32 = 0.08;
+const CONTROL_SELECTED_PRESSED: f32 = 0.16;
+const ACCENT_HOVER: f32 = 0.12;
+const ACCENT_PRESSED: f32 = 0.22;
+
+fn mixed(from: Color32, to: Color32, amount: f32) -> Color32 {
+    from.lerp_to_gamma(to, amount).to_opaque()
+}
+
+fn luminance(color: Color32) -> f32 {
+    let linear = egui::Rgba::from(color);
+    0.2126 * linear.r() + 0.7152 * linear.g() + 0.0722 * linear.b()
+}
+
+fn away_from(label: Color32, fill: Color32, choices: [Color32; 2]) -> Color32 {
+    let darker = luminance(label) >= luminance(fill);
+    let by_light = |a: &Color32, b: &Color32| luminance(*a).total_cmp(&luminance(*b));
+    let pick = if darker {
+        choices.iter().min_by(|a, b| by_light(a, b))
+    } else {
+        choices.iter().max_by(|a, b| by_light(a, b))
+    };
+    pick.copied().unwrap_or(fill)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IdePalette {
     pub frame: Color32,
@@ -294,6 +321,11 @@ pub struct IdePalette {
     pub text_field_selection: Color32,
     pub text_field_caret: Color32,
     pub button_border: Color32,
+    pub control_hover: Color32,
+    pub control_pressed: Color32,
+    pub control_border_hover: Color32,
+    pub accent_hover: Color32,
+    pub accent_pressed: Color32,
     pub accent_text: Color32,
     pub stripe_active_icon: Color32,
     pub excluded_background: Color32,
@@ -372,6 +404,11 @@ impl IdePalette {
         let styles: [CodeStyle; SyntaxKey::COUNT] =
             std::array::from_fn(|index| CodeStyle::from_style(theme.syntax(<SyntaxKey as zen_theme::Key>::ALL[index])));
         let syntax = |key: SyntaxKey| styles[zen_theme::Key::index(key)].color;
+        let text = ui(UiKey::TextPrimary);
+        let control_hover = ui(UiKey::PopupHover);
+        let accent = ui(UiKey::Accent);
+        let accent_text = ui(UiKey::AccentForeground);
+        let away_from_label = away_from(accent_text, accent, [text, ui(UiKey::IslandBackground)]);
         IdePalette {
             frame: ui(UiKey::WindowBackground),
             island: ui(UiKey::IslandBackground),
@@ -431,7 +468,12 @@ impl IdePalette {
             text_field_selection: ui(UiKey::TextFieldSelection),
             text_field_caret: ui(UiKey::TextFieldCaret),
             button_border: ui(UiKey::ButtonSecondaryBorder),
-            accent_text: ui(UiKey::AccentForeground),
+            control_hover,
+            control_pressed: mixed(control_hover, text, CONTROL_PRESSED),
+            control_border_hover: mixed(ui(UiKey::ButtonSecondaryBorder), text, CONTROL_BORDER_HOVER),
+            accent_hover: mixed(accent, away_from_label, ACCENT_HOVER),
+            accent_pressed: mixed(accent, away_from_label, ACCENT_PRESSED),
+            accent_text,
             stripe_active_icon: ui(UiKey::StripeActiveIcon),
             excluded_background: ui(UiKey::TreeExcludedBackground),
             modified_tab: ui(UiKey::TabModified),
@@ -505,6 +547,14 @@ impl IdePalette {
 
     pub fn zen_dark() -> IdePalette {
         IdePalette::from_theme(&ResolvedTheme::zen_dark())
+    }
+
+    pub fn control_selected_hover(&self, selected: Color32) -> Color32 {
+        mixed(selected, self.text, CONTROL_SELECTED_HOVER)
+    }
+
+    pub fn control_selected_pressed(&self, selected: Color32) -> Color32 {
+        mixed(selected, self.text, CONTROL_SELECTED_PRESSED)
     }
 
     pub fn of(ctx: &egui::Context) -> IdePalette {

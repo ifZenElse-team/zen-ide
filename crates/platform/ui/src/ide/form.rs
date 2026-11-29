@@ -31,17 +31,56 @@ pub(super) fn framed<R>(ui: &mut Ui, p: &IdePalette, add: impl FnOnce(&mut Ui) -
     .inner
 }
 
-pub(super) fn outlined(ui: &mut Ui, enabled: bool, button: egui::Button<'_>, border: Color32) -> egui::Response {
-    outlined_with(ui, button, border, |ui, button| ui.add_enabled(enabled, button))
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pointer {
+    Away,
+    Over,
+    Down,
 }
 
-#[expect(clippy::disallowed_methods, reason = "the one place that outlines a button")]
-pub(super) fn outlined_with<'a, R>(
-    ui: &mut Ui,
-    button: egui::Button<'a>,
-    border: Color32,
-    add: impl FnOnce(&mut Ui, egui::Button<'a>) -> R,
-) -> R {
+fn pointer(ui: &Ui, live: bool) -> Pointer {
+    let Some(response) = ui.ctx().read_response(ui.next_auto_id()).filter(|_| live && ui.is_enabled()) else {
+        return Pointer::Away;
+    };
+    if response.is_pointer_button_down_on() {
+        Pointer::Down
+    } else if response.hovered() {
+        Pointer::Over
+    } else {
+        Pointer::Away
+    }
+}
+
+pub(super) trait Answered {
+    fn answered(&self) -> &egui::Response;
+}
+
+impl Answered for egui::Response {
+    fn answered(&self) -> &egui::Response {
+        self
+    }
+}
+
+impl Answered for egui::WidgetAtomResponse {
+    fn answered(&self) -> &egui::Response {
+        &self.response
+    }
+}
+
+const FOCUS_RING_GAP: f32 = 2.0;
+
+fn focus_ring(ui: &Ui, p: &IdePalette, response: &egui::Response) {
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            response.rect.expand(FOCUS_RING_GAP),
+            8,
+            Stroke::new(1.5, p.accent),
+            egui::StrokeKind::Outside,
+        );
+    }
+}
+
+fn steady<R: Answered>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let widgets = ui.visuals().widgets.clone();
     let states = &mut ui.visuals_mut().widgets;
     for state in
@@ -49,9 +88,56 @@ pub(super) fn outlined_with<'a, R>(
     {
         state.bg_stroke = Stroke::NONE;
     }
-    let result = add(ui, button.stroke(Stroke::new(1.0, border)));
+    let result = add(ui);
     ui.visuals_mut().widgets = widgets;
+    let p = IdePalette::of(ui.ctx());
+    focus_ring(ui, &p, result.answered());
     result
+}
+
+pub(super) fn filled(ui: &mut Ui, enabled: bool, button: egui::Button<'_>) -> egui::Response {
+    let p = IdePalette::of(ui.ctx());
+    let fill = match pointer(ui, enabled) {
+        Pointer::Away => p.accent,
+        Pointer::Over => p.accent_hover,
+        Pointer::Down => p.accent_pressed,
+    };
+    steady(ui, |ui| ui.add_enabled(enabled, button.fill(fill)))
+}
+
+pub(super) fn outlined(ui: &mut Ui, enabled: bool, button: egui::Button<'_>, border: Color32) -> egui::Response {
+    outline(ui, enabled, button, border, |ui, button| ui.add_enabled(enabled, button))
+}
+
+pub(super) fn outlined_with<'a, R: Answered>(
+    ui: &mut Ui,
+    button: egui::Button<'a>,
+    border: Color32,
+    add: impl FnOnce(&mut Ui, egui::Button<'a>) -> R,
+) -> R {
+    outline(ui, true, button, border, add)
+}
+
+#[expect(clippy::disallowed_methods, reason = "the one place that outlines a button")]
+fn outline<'a, R: Answered>(
+    ui: &mut Ui,
+    live: bool,
+    button: egui::Button<'a>,
+    border: Color32,
+    add: impl FnOnce(&mut Ui, egui::Button<'a>) -> R,
+) -> R {
+    use egui::class::HasClasses as _;
+    let p = IdePalette::of(ui.ctx());
+    let selected = button.has_class(&egui::Button::CLASS_SELECTED);
+    let rest = if selected { ui.visuals().selection.bg_fill } else { Color32::TRANSPARENT };
+    let (fill, border) = match (pointer(ui, live), selected) {
+        (Pointer::Away, _) => (rest, border),
+        (Pointer::Over, false) => (p.control_hover, p.control_border_hover),
+        (Pointer::Down, false) => (p.control_pressed, p.control_border_hover),
+        (Pointer::Over, true) => (p.control_selected_hover(rest), p.control_border_hover),
+        (Pointer::Down, true) => (p.control_selected_pressed(rest), p.control_border_hover),
+    };
+    steady(ui, |ui| add(ui, button.fill(fill).stroke(Stroke::new(1.0, border))))
 }
 
 pub(super) fn check(ui: &mut Ui, p: &IdePalette, value: &mut bool, name: &str) -> egui::Response {

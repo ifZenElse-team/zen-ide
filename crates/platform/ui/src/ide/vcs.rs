@@ -616,12 +616,10 @@ pub(super) fn short_branch(name: &str) -> String {
 }
 
 pub(super) fn primary_button(ui: &mut Ui, p: &IdePalette, label: &str) -> egui::Response {
-    ui.add(
-        egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(p.accent_text))
-            .min_size(vec2(84.0, 30.0))
-            .corner_radius(6)
-            .fill(p.accent),
-    )
+    let button = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(p.accent_text))
+        .min_size(vec2(84.0, 30.0))
+        .corner_radius(6);
+    super::form::filled(ui, true, button)
 }
 
 pub(super) fn secondary_button(ui: &mut Ui, p: &IdePalette, label: &str) -> egui::Response {
@@ -683,6 +681,112 @@ mod tests {
         let resting = button_row(&mut screen, &palette, pos2(5.0, 110.0));
         for rect in resting.clone() {
             assert_eq!(button_row(&mut screen, &palette, rect.center()), resting, "the pointer over {rect:?}");
+        }
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Pointer {
+        Away,
+        Over,
+        Down,
+    }
+
+    fn gallery(ui: &mut Ui, palette: &IdePalette) -> Vec<Rect> {
+        let mut rects = Vec::new();
+        ui.add_space(16.0);
+        ui.horizontal(|ui| {
+            ui.add_space(16.0);
+            ui.spacing_mut().item_spacing.x = 12.0;
+            rects.push(primary_button(ui, palette, "Trust Project").rect);
+            rects.push(secondary_button(ui, palette, "Preview in Safe Mode").rect);
+            rects.push(secondary_button_sized(ui, palette, "Don't Open", 120.0).rect);
+        });
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.add_space(16.0);
+            ui.spacing_mut().item_spacing.x = 12.0;
+            let chip =
+                egui::Button::new(egui::RichText::new("Replace All").font(theme::regular(12.5)).color(palette.text))
+                    .min_size(vec2(0.0, 24.0))
+                    .corner_radius(4);
+            rects.push(super::super::form::outlined(ui, true, chip, palette.button_border).rect);
+            let toggle = egui::Button::new(egui::RichText::new("Keep Awake").color(palette.text))
+                .selected(true)
+                .min_size(vec2(0.0, 28.0));
+            let add = |ui: &mut Ui, button: egui::Button<'_>| button.atom_ui(ui);
+            rects.push(super::super::form::outlined_with(ui, toggle, palette.button_border, add).rect);
+        });
+        rects
+    }
+
+    fn shown(palette: &IdePalette, button: usize, pointer: Pointer) -> (egui::ColorImage, Vec<Rect>) {
+        let mut screen = crate::offscreen::Offscreen::new(vec2(460.0, 110.0), 2.0);
+        palette.apply(screen.context());
+        screen.set_background(palette.popup);
+        let mut rects = Vec::new();
+        screen.step(Vec::new(), |ui| rects = gallery(ui, palette));
+        let at = rects[button].center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let events = match pointer {
+            Pointer::Away => vec![egui::Event::PointerMoved(pos2(2.0, 2.0))],
+            Pointer::Over => vec![egui::Event::PointerMoved(at)],
+            Pointer::Down => vec![egui::Event::PointerMoved(at), press(true)],
+        };
+        let frame = screen.frame(events, |ui| rects = gallery(ui, palette));
+        (frame.into_image(), rects)
+    }
+
+    fn fill_of(image: &egui::ColorImage, rect: Rect) -> Color32 {
+        let x = (rect.center().x * 2.0) as usize;
+        let y = ((rect.bottom() - 4.0) * 2.0) as usize;
+        image.pixels[y * image.size[0] + x]
+    }
+
+    fn luminance(color: Color32) -> f32 {
+        let channel = |value: u8| {
+            let value = f32::from(value) / 255.0;
+            if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * channel(color.r()) + 0.7152 * channel(color.g()) + 0.0722 * channel(color.b())
+    }
+
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn dialog_buttons_answer_the_pointer_and_the_press_in_every_bundled_theme() {
+        for (name, theme) in
+            [("dark", zen_theme::ResolvedTheme::zen_dark()), ("light", zen_theme::ResolvedTheme::zen_light())]
+        {
+            let palette = IdePalette::from_theme(&theme);
+            let mut fills_of = Vec::new();
+            for (button, label) in
+                [(0, palette.accent_text), (1, palette.text), (2, palette.text), (3, palette.text), (4, palette.text)]
+            {
+                let fills = [Pointer::Away, Pointer::Over, Pointer::Down].map(|pointer| {
+                    let (image, rects) = shown(&palette, button, pointer);
+                    fill_of(&image, rects[button])
+                });
+                let [away, over, down] = fills;
+                assert_ne!(away, over, "{name} button {button}: the pointer over it changes its fill");
+                assert_ne!(over, down, "{name} button {button}: a press changes its fill again");
+                assert_ne!(away, down, "{name} button {button}: a pressed button differs from a resting one");
+                for fill in [over, down] {
+                    let ratio = contrast(label, fill);
+                    assert!(ratio >= 4.5, "{name} button {button}: the label on {fill:?} has a contrast of {ratio:.2}");
+                }
+                fills_of.push(fills);
+            }
+            for (chip, toggle) in fills_of[3].iter().zip(fills_of[4]) {
+                assert_ne!(*chip, toggle, "{name}: a selected toggle reads as selected in every state");
+            }
         }
     }
 
