@@ -497,7 +497,7 @@ fn check(installer: &Path, older: Option<&Path>, screenshot: Option<String>) -> 
         println!("older: {:?}", entries[0].value("DisplayVersion"));
     }
     let code = msiexec(&["/i"], installer, &logs.join("install.log"))?;
-    expect(code == 0, &format!("the installer installs for this user without elevation (exit code {code})"))?;
+    expect(code == 0, &format!("the installer installs for this user (exit code {code})"))?;
     let exe = places.folder.join("bin").join("zen-toolbox.exe");
     expect(exe.is_file(), &format!("{} exists", exe.display()))?;
     expect(places.folder.join(r"Licenses\THIRD-PARTY-NOTICES").is_file(), "the licence notices are installed")?;

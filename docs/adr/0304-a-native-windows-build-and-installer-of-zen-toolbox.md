@@ -52,7 +52,8 @@ How Zen Toolbox lives on Windows, read in the code:
    upgrades over an older one, refuses a downgrade and uninstalls it.
 4. **Per user, without administrator rights.** The package is `Scope="perUser"`: it installs into
    `%LOCALAPPDATA%\Programs\Zen Toolbox`, adds a Start menu shortcut and an entry in Installed apps
-   (Zen Toolbox, its version, publisher `ifzenelse`, its icon) under `HKCU`. Every component is keyed
+   (Zen Toolbox, its version, publisher `ifzenelse`, its icon), which Windows Installer records as
+   a product of this user (under `UserData\<the user's SID>`). Every component is keyed
    by a value under `HKCU\Software\ifzenelse\Zen Toolbox\Installer`, not by a file, so a file Zen
    Toolbox replaces when it updates itself does not make Windows Installer repair anything on its
    own. The upgrade code is fixed (`0AD6F945-D0DC-4667-9FD4-4B983E249529`): a newer installer

@@ -55,6 +55,8 @@ jobs:
           rustup target add x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: github.event_name == 'pull_request'
+        with:
+          cache-on-failure: true
       - name: Versions and the machine
         run: |
           rustc -vV; cargo --version; dotnet --version
@@ -101,7 +103,7 @@ jobs:
           New-Item -ItemType Directory -Force $shared | Out-Null
           Copy-Item "$env:RUNNER_TEMP\installer\Zen-Toolbox-$env:VERSION-windows-x86_64.msi" "$shared\installer.msi"
           $letters = [char[]]'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-          $password = (-join (1..24 | ForEach-Object { $letters | Get-Random })) + 'aZ9!'
+          $password = (-join (1..10 | ForEach-Object { $letters | Get-Random })) + 'aZ9!'
           net user zentest $password /add | Out-Null
           if ($LASTEXITCODE) { throw 'cannot add the user' }
           $groups = net localgroup Administrators
@@ -150,6 +152,8 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: github.event_name == 'pull_request'
+        with:
+          cache-on-failure: true
       - name: Build the tests
         shell: bash
         run: |
@@ -190,6 +194,8 @@ jobs:
           sudo apt-get install -y -qq gcc-mingw-w64-x86-64 mingw-w64-x86-64-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: github.event_name == 'pull_request'
+        with:
+          cache-on-failure: true
       - name: Build as the release does
         run: |
           set -eu
