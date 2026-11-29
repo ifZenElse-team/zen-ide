@@ -463,7 +463,7 @@ opens the Marketplace over the wizard. The fields are on the right:
 - **Name** and **Location**: Location is the folder the project goes in, and the line under it says
   **Project will be created in** that folder and Name. Location starts in **Default project directory**
   ([System Settings](09-settings.md#appearance--behavior)), `~/Projects` until you set one, and `~` stands
-  for your home folder.
+  for your home folder (on Windows your user folder, `%USERPROFILE%`, so `~\Projects`).
 - **Create Git repository** initialises a repository in the new folder.
 - **The type's own fields**, such as those of the **Go** type ([New Go modules](06-go.md#new-go-modules)).
   The Go type comes with the Go plug-in; an IDE with that plug-in off does not list it.
@@ -473,6 +473,10 @@ opens the Marketplace over the wizard. The fields are on the right:
 **Create** stays disabled while the location cannot hold a project, a required field is empty or the
 type cannot use what it was given (a folder that is not a Go SDK); the line above the buttons says why. If the folder already holds something, the wizard asks first:
 existing files stay as they are, and the generator's files of the same name are not written.
+
+The wizard keeps one width whichever type is chosen and always fits its window: long hints under a
+field wrap, a long field name is shortened with the full name on hover, and in a small window the
+fields scroll.
 
 If creating fails, the wizard shows the error and nothing is left behind: nothing is opened, and an
 existing folder stays as it was. The new project opens according to **Open project in**, trusted, so
