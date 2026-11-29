@@ -1,6 +1,6 @@
 # ADR-0304: A native Windows build of Zen Toolbox, and a per-user installer as a preview
 
-- **Status:** Proposed
+- **Status:** Accepted (the owner, 2026-11-29)
 - **Date:** 2026-11-29
 - **Extends:** [ADR-0150](0150-linux-and-windows-builds-on-the-mac-runner.md) (the Windows programs
   are cross-built with MinGW-w64), [ADR-0300](0300-releases-from-github.md) (releases from GitHub),
