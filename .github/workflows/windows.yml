@@ -1,0 +1,123 @@
+name: Windows (native)
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows.yml
+      - apps/zen-toolbox/**
+      - crates/platform/toolbox/**
+      - crates/platform/update/**
+      - xtask/**
+      - deploy/windows/**
+      - Cargo.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  TZ: UTC
+
+jobs:
+  toolbox:
+    name: Zen Toolbox, built natively
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      ZEN_BUILD_VERSION: 0.3.18
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        shell: bash
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Versions and the machine
+        run: |
+          rustc -vV; cargo --version
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, BuildNumber
+          Get-CimInstance Win32_VideoController | Format-List Name, DriverVersion, AdapterCompatibility
+          Get-CimInstance Win32_Processor | Format-List Name, NumberOfLogicalProcessors
+      - name: Build
+        shell: bash
+        run: |
+          start=$(date +%s)
+          cargo build --release --locked --target x86_64-pc-windows-msvc -p zen-toolbox-app
+          echo "build took $(( $(date +%s) - start )) s"
+          ls -l target/x86_64-pc-windows-msvc/release/zen-toolbox.exe
+      - name: What the program links to
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -like '*Hostx64\x64*' } | Select-Object -First 1
+          & $dumpbin.FullName /nologo /dependents target\x86_64-pc-windows-msvc\release\zen-toolbox.exe
+      - name: Start and draw
+        run: |
+          $exe = Resolve-Path target\x86_64-pc-windows-msvc\release\zen-toolbox.exe
+          $shots = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\shots"
+          foreach ($backend in @('default', 'dx12', 'vulkan', 'gl')) {
+            $data = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\data-$backend"
+            $env:ZEN_DATA_DIR = $data
+            $env:ZEN_UI_SCREENSHOT = "$shots\toolbox-$backend.png"
+            $env:ZEN_UI_SCREENSHOT_DELAY = '6'
+            if ($backend -eq 'default') { Remove-Item Env:WGPU_BACKEND -ErrorAction SilentlyContinue } else { $env:WGPU_BACKEND = $backend }
+            $started = Get-Date
+            $process = Start-Process -FilePath $exe -PassThru -NoNewWindow `
+              -RedirectStandardOutput "$shots\toolbox-$backend.out.txt" -RedirectStandardError "$shots\toolbox-$backend.err.txt"
+            if (-not $process.WaitForExit(90000)) { $process.Kill(); Write-Output "$backend : still running after 90 s, killed" }
+            $seconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
+            Write-Output "$backend : exit code $($process.ExitCode) after $seconds s; screenshot: $(Test-Path $env:ZEN_UI_SCREENSHOT)"
+            Get-Content "$shots\toolbox-$backend.err.txt" -ErrorAction SilentlyContinue
+          }
+          if (-not (Test-Path "$shots\toolbox-default.png")) { throw 'no screenshot with the default renderer' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: toolbox-windows-start
+          path: |
+            ${{ runner.temp }}/shots
+            target/x86_64-pc-windows-msvc/release/zen-toolbox.exe
+          retention-days: 3
+
+  tests:
+    name: Zen Toolbox's tests, on Windows
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        shell: bash
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the tests
+        shell: bash
+        run: |
+          start=$(date +%s)
+          cargo test --locked -p zen-toolbox-app -p zen-toolbox -p zen-update --no-run
+          echo "building the tests took $(( $(date +%s) - start )) s"
+      - name: Run the tests
+        shell: bash
+        run: |
+          start=$(date +%s)
+          status=0
+          cargo test --locked -p zen-toolbox-app -p zen-toolbox -p zen-update --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/tests.txt" || status=$?
+          echo "running the tests took $(( $(date +%s) - start )) s"
+          exit $status
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: toolbox-windows-tests
+          path: ${{ runner.temp }}/tests.txt
+          retention-days: 3
