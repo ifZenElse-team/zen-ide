@@ -35,10 +35,10 @@
 		file_server
 	}
 
-	# Everything else: the website. A release made live by its pipeline's button (ADR-0171) brings
-	# its own, staged through the release server and switched by the link site/current in its data
-	# folder; until the first such release, the website deployed with the server
-	# (deploy/releases/site, its docs/ built by `cargo xtask site-docs`).
+	# Everything else: the website. A release made live by its pipeline's button (ADR-0171), or the
+	# workflow Site (ADR-0303), brings its own, staged through the release server and switched by the
+	# link site/current in its data folder; until the first such release, the website deployed with
+	# the server (deploy/releases/site, its docs/ built by `cargo xtask site-docs`).
 	@live file {
 		root /srv/site-live
 		try_files /current/index.html

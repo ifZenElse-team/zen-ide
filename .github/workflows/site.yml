@@ -1,0 +1,193 @@
+name: Site
+
+# Publishes only the website (https://ide.ifzenelse.space/ and its guide) of the commit of `main` it
+# runs on, without a release of the IDEs (ADR-0303, docs/releasing.md). Started by hand only:
+# Actions, Site, Run workflow, from the branch `main`.
+#
+# - build: no secret, `contents: read`. Refuses a run that is not of this workflow on the protected
+#   branch `main`, a commit not on origin/main, an environment `site` without required reviewers or
+#   allowing more than `main`, and a running release. Runs the website's tests and assembles the
+#   website exactly as a release does (`deploy/releases/site` and `cargo xtask site-docs`, with
+#   `site.json` naming the commit). The artefact `site` is that website: download it and open
+#   `site/index.html` to look at it before approving.
+# - stage (only with the input `preview`; environment `site`, its reviewer approves): uploads the
+#   website into a stage of its own and checks every staged file; its summary links the staged
+#   website at its public address. A run with `preview` asks for two approvals.
+# - live (environment `site`, its reviewer approves): stages the website when `stage` did not run,
+#   checks every staged file, then makes only the website live. It refuses a website older than the
+#   live one, so it never rolls the website back.
+#
+# The environment `site` holds the release server's upload token and address, never the signing
+# key: the first step of `stage` and `live` fails if ZEN_PUBLISHER_KEY reaches the job. The token
+# is given only to the one step that sends, after everything it compiles is compiled.
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Stage first and look at the staged website at its public address (two approvals)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  TZ: UTC
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: xtask
+          save-if: false
+      - name: The website's tests
+        run: cargo test --locked --package xtask -- site
+      - name: The website of this commit, as a release assembles it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cargo xtask site-ci build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site-build
+          if-no-files-found: error
+          retention-days: 7
+
+  stage:
+    name: Stage
+    needs: build
+    if: inputs.preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: site
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: release-server
+      cancel-in-progress: false
+    steps:
+      - name: The upload token and the server are set, the signing key is not (only whether is printed)
+        env:
+          HAS_KEY: ${{ secrets.ZEN_PUBLISHER_KEY != '' }}
+          HAS_TOKEN: ${{ secrets.ZEN_RELEASES_TOKEN != '' }}
+          HAS_SERVER: ${{ vars.ZEN_RELEASES_SERVER != '' }}
+        run: |
+          set -eu
+          if [ "$HAS_KEY" = true ]; then
+            echo "::error::This job can read ZEN_PUBLISHER_KEY: a website's publish never holds the signing key (ADR-0303). Remove it from the environment site; nothing was sent."
+            exit 1
+          fi
+          missing=""
+          [ "$HAS_TOKEN" = true ] || missing="$missing ZEN_RELEASES_TOKEN"
+          [ "$HAS_SERVER" = true ] || missing="$missing ZEN_RELEASES_SERVER"
+          if [ -n "$missing" ]; then
+            echo "::error::The environment site lacks:$missing (Settings, Environments, site); nothing was sent."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site-build
+      - name: Build the publishing tools (no secret is in this step)
+        run: |
+          set -eu
+          cargo build --locked --package xtask
+          cargo build --release --locked --package zen-releases
+      - name: Stage the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZEN_RELEASES_TOKEN: ${{ secrets.ZEN_RELEASES_TOKEN }}
+          ZEN_RELEASES_SERVER: ${{ vars.ZEN_RELEASES_SERVER }}
+        run: cargo xtask site-ci stage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-stage
+          path: site-stage.json
+          if-no-files-found: error
+          retention-days: 7
+
+  live:
+    name: Make the website live
+    needs: [build, stage]
+    if: "!cancelled() && needs.build.result == 'success' && (needs.stage.result == 'success' || needs.stage.result == 'skipped')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: site
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: release-server
+      cancel-in-progress: false
+    steps:
+      - name: The upload token and the server are set, the signing key is not (only whether is printed)
+        env:
+          HAS_KEY: ${{ secrets.ZEN_PUBLISHER_KEY != '' }}
+          HAS_TOKEN: ${{ secrets.ZEN_RELEASES_TOKEN != '' }}
+          HAS_SERVER: ${{ vars.ZEN_RELEASES_SERVER != '' }}
+        run: |
+          set -eu
+          if [ "$HAS_KEY" = true ]; then
+            echo "::error::This job can read ZEN_PUBLISHER_KEY: a website's publish never holds the signing key (ADR-0303). Remove it from the environment site; nothing was sent."
+            exit 1
+          fi
+          missing=""
+          [ "$HAS_TOKEN" = true ] || missing="$missing ZEN_RELEASES_TOKEN"
+          [ "$HAS_SERVER" = true ] || missing="$missing ZEN_RELEASES_SERVER"
+          if [ -n "$missing" ]; then
+            echo "::error::The environment site lacks:$missing (Settings, Environments, site); nothing was sent."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site-build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.preview
+        with:
+          name: site-stage
+          path: .
+      - name: Build the publishing tools (no secret is in this step)
+        run: |
+          set -eu
+          cargo build --locked --package xtask
+          cargo build --release --locked --package zen-releases
+      - name: Make the website live
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZEN_RELEASES_TOKEN: ${{ secrets.ZEN_RELEASES_TOKEN }}
+          ZEN_RELEASES_SERVER: ${{ vars.ZEN_RELEASES_SERVER }}
+        run: cargo xtask site-ci live

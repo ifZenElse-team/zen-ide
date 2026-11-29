@@ -318,6 +318,7 @@ fn stage(tag: &str, version: &str, ci: &crate::ci_host::Ci) -> Result<(), String
         return Err(format!("{problem}; nothing was signed or sent"));
     }
     let stage = stage_name(tag, ci.run());
+    let kept = website_kept(&secrets.server, &root.join("site"), &stage, &commit)?;
     let mut entries = Vec::new();
     for group in &groups {
         for folder in build_folders(group)? {
@@ -340,14 +341,26 @@ fn stage(tag: &str, version: &str, ci: &crate::ci_host::Ci) -> Result<(), String
     for group in &groups {
         crate::release_flow::publish_all(group, false, Some(&stage))?;
     }
-    println!("==> Staging the website");
-    run(
-        Command::new(crate::release_flow::zen_releases()?)
-            .args(["stage-site", "--server", &secrets.server, "--stage", &stage])
-            .arg(root.join("site"))
-            .env("ZEN_RELEASES_TOKEN", &secrets.token),
-        "zen-releases stage-site",
-    )?;
+    let site = match kept {
+        Some(live) => {
+            println!(
+                "==> The website is not staged: the live one, of commit {live}, is newer than this release's \
+                 (ADR-0303); it stays live"
+            );
+            String::new()
+        }
+        None => {
+            println!("==> Staging the website");
+            run(
+                Command::new(crate::release_flow::zen_releases()?)
+                    .args(["stage-site", "--server", &secrets.server, "--stage", &stage])
+                    .arg(root.join("site"))
+                    .env("ZEN_RELEASES_TOKEN", &secrets.token),
+                "zen-releases stage-site",
+            )?;
+            format!("{}/releases/staged-site/{stage}/index.html", secrets.server.trim_end_matches('/'))
+        }
+    };
     let files = records
         .iter()
         .flat_map(|record| record.files.iter().filter_map(|file| served(record, file, &secrets.server)))
@@ -361,12 +374,83 @@ fn stage(tag: &str, version: &str, ci: &crate::ci_host::Ci) -> Result<(), String
         commit,
         products: products(&records),
         files,
-        site: format!("{}/releases/staged-site/{stage}/index.html", secrets.server.trim_end_matches('/')),
+        site,
     };
     std::fs::write(STAGE_FILE, serde_json::to_vec_pretty(&record).map_err(|error| error.to_string())?)
         .map_err(|error| format!("{STAGE_FILE}: {error}"))?;
-    println!("\n==> {tag} is staged as {stage}; nothing is live yet. The website as it will be: {}", record.site);
+    println!("\n==> {tag} is staged as {stage}; nothing is live yet. {}", website_line(&record));
     Ok(())
+}
+
+fn website_line(record: &StageRecord) -> String {
+    if record.site.is_empty() {
+        "The website is not part of it: the live one is newer and stays (ADR-0303).".to_owned()
+    } else {
+        format!("The website as it will be: {}", record.site)
+    }
+}
+
+fn website_kept(server: &str, site: &Path, stage: &str, release: &str) -> Result<Option<String>, String> {
+    let commit = crate::site_publish::read_record(site)?;
+    if commit != release {
+        return Err(format!(
+            "the website is of commit {commit}, the release of commit {release}; nothing was signed or sent"
+        ));
+    }
+    let (order, live) = crate::site_publish::live_order(server, &commit)?;
+    let staged = fetch(&format!("{}/releases/staged-site/{stage}/index.html", server.trim_end_matches('/')))?;
+    match kept_problem(order, live.as_deref(), &commit, staged.is_some()) {
+        Ok(true) => Ok(live),
+        Ok(false) => Ok(None),
+        Err(problem) => Err(format!("{problem}; nothing was signed, sent or made live")),
+    }
+}
+
+pub(crate) fn kept_problem(
+    order: crate::site_publish::Order,
+    live: Option<&str>,
+    commit: &str,
+    staged_already: bool,
+) -> Result<bool, String> {
+    use crate::site_publish::Order;
+    match order {
+        Order::Older if staged_already => Err(format!(
+            "the live website (commit {}) is newer than this release's ({commit}), and this stage holds a website \
+             from an earlier attempt, which would roll the website back when the stage goes live: move `release` \
+             forward to a newer commit of main for a new run (ADR-0303)",
+            live.unwrap_or("unrecorded")
+        )),
+        Order::Older => Ok(true),
+        Order::Unrelated => Err(crate::site_publish::order_problem(order, live, commit).unwrap_or_default()),
+        Order::Unrecorded | Order::Same | Order::Newer => Ok(false),
+    }
+}
+
+fn live_website_problem(record: &StageRecord) -> Result<(), String> {
+    let staged = fetch(&format!("{}/releases/staged-site/{}/index.html", record.server, record.stage))?.is_some();
+    if record.site.is_empty() {
+        return match staged {
+            true => Err(format!(
+                "the stage {} holds a website although this release keeps the live one; nothing was made live",
+                record.stage
+            )),
+            false => Ok(()),
+        };
+    }
+    let site =
+        fetch(&format!("{}/releases/staged-site/{}/{}", record.server, record.stage, crate::site_publish::RECORD))?
+            .ok_or_else(|| {
+                format!("the stage {} has no {}; nothing was made live", record.stage, crate::site_publish::RECORD)
+            })?;
+    let commit = crate::site_publish::parse_record(&site)?.commit;
+    let (order, live) = crate::site_publish::live_order(&record.server, &commit)?;
+    match crate::site_publish::order_problem(order, live.as_deref(), &commit) {
+        Some(problem) => Err(format!(
+            "{problem}: a newer website went live after this release was staged; nothing was made live. Move \
+             `release` forward to a newer commit of main for a new run"
+        )),
+        None => Ok(()),
+    }
 }
 
 fn staged(tag: &str, version: &str) -> Result<StageRecord, String> {
@@ -391,7 +475,7 @@ fn verify(tag: &str, version: &str) -> Result<(), String> {
     for check in &checks {
         println!("  {check}");
     }
-    println!("  the website as it will be: {}", record.site);
+    println!("  {}", website_line(&record));
     println!("Approve the job `live` (environment `release`) of the run to make it live.");
     Ok(())
 }
@@ -417,7 +501,8 @@ fn released_commit_problem(ci: &crate::ci_host::Ci, commit: &str) -> Result<(), 
 pub(crate) fn website(out: &Path) -> Result<(), String> {
     crate::release_flow::clean_out(out)?;
     copy_tree(Path::new("deploy/releases/site"), out)?;
-    crate::site::run(&[out.join("docs").display().to_string()])
+    crate::site::run(&[out.join("docs").display().to_string()])?;
+    crate::site_publish::record_site(out).map(|_| ())
 }
 
 fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
@@ -603,7 +688,7 @@ fn deb_check(deb: &Path) -> Result<String, String> {
     Ok(format!("{name}: installed with apt in Ubuntu 24.04"))
 }
 
-fn fetch(url: &str) -> Result<Option<Vec<u8>>, String> {
+pub(crate) fn fetch(url: &str) -> Result<Option<Vec<u8>>, String> {
     let output = Command::new("curl")
         .args(["-sSL", "--max-time", "60", "-w", "\n%{http_code}"])
         .arg(url)
@@ -622,6 +707,7 @@ fn fetch(url: &str) -> Result<Option<Vec<u8>>, String> {
 
 fn check_stage(record: &StageRecord) -> Result<String, String> {
     let base = format!("{}/releases/stage/{}", record.server, record.stage);
+    let base_site = format!("{}/releases/staged-site/{}", record.server, record.stage);
     let manifest = fetch(&format!("{base}/manifest.json"))?;
     let listed: Vec<serde_json::Value> = match &manifest {
         Some(bytes) => {
@@ -647,16 +733,28 @@ fn check_stage(record: &StageRecord) -> Result<String, String> {
         "manifest": listed,
         "plugins": fetch(&format!("{base}/plugins.json"))?.is_some(),
         "changelog": fetch(&format!("{base}/changelog.json"))?.is_some(),
-        "site": fetch(&record.site)?.is_some(),
+        "site": fetch(&format!("{base_site}/index.html"))?.is_some(),
         "released": null,
     });
-    if let Some(problem) = summary_problem(&summary, &record.products) {
+    let with_site = !record.site.is_empty();
+    if let Some(problem) = summary_problem(&summary, &record.products, with_site) {
         return Err(format!("the stage {}: {problem}", record.stage));
     }
-    Ok(format!("the stage {} lists every product built, with its changelogs and website", record.stage))
+    Ok(if with_site {
+        format!("the stage {} lists every product built, with its changelogs and website", record.stage)
+    } else {
+        format!(
+            "the stage {} lists every product built, with its changelogs; the live website is newer and stays",
+            record.stage
+        )
+    })
 }
 
-pub(crate) fn summary_problem(summary: &serde_json::Value, products: &[StagedProduct]) -> Option<String> {
+pub(crate) fn summary_problem(
+    summary: &serde_json::Value,
+    products: &[StagedProduct],
+    with_site: bool,
+) -> Option<String> {
     for product in products.iter().filter(|product| product.kind != "plugin") {
         let listed = summary["manifest"].as_array().into_iter().flatten().any(|entry| {
             entry["id"] == product.product.as_str()
@@ -669,8 +767,11 @@ pub(crate) fn summary_problem(summary: &serde_json::Value, products: &[StagedPro
     if products.iter().any(|product| product.kind == "plugin") && summary["plugins"] != true {
         return Some("it has no plug-in catalog".to_owned());
     }
-    if summary["changelog"] != true || summary["site"] != true {
+    if summary["changelog"] != true || (with_site && summary["site"] != true) {
         return Some("it lacks the changelogs or the website".to_owned());
+    }
+    if !with_site && summary["site"] != false {
+        return Some("it holds a website although the live one is newer and stays".to_owned());
     }
     if !summary["released"].is_null() {
         return Some("it is released already".to_owned());
@@ -738,6 +839,7 @@ fn live(tag: &str, version: &str, ci: &crate::ci_host::Ci) -> Result<(), String>
         return Err(format!("the stage is on {}, the release variables name {}", record.server, secrets.server));
     }
     released_commit_problem(ci, &record.commit)?;
+    live_website_problem(&record)?;
     println!("==> Releasing {} ({})", record.tag, record.stage);
     run(
         Command::new(crate::release_flow::zen_releases()?)
@@ -897,19 +999,49 @@ mod tests {
             "plugins": true, "changelog": true, "site": true, "released": null
         });
         let records = products(&records);
-        assert_eq!(summary_problem(&good, &records), None);
+        assert_eq!(summary_problem(&good, &records, true), None);
         let mut missing = good.clone();
         missing["manifest"][0]["versions"] = serde_json::json!(["26.10.3"]);
-        assert!(summary_problem(&missing, &records).unwrap().contains("gogarden 26.10.4"));
+        assert!(summary_problem(&missing, &records, true).unwrap().contains("gogarden 26.10.4"));
         let mut no_catalog = good.clone();
         no_catalog["plugins"] = serde_json::json!(false);
-        assert!(summary_problem(&no_catalog, &records).unwrap().contains("catalog"));
+        assert!(summary_problem(&no_catalog, &records, true).unwrap().contains("catalog"));
         let mut no_site = good.clone();
         no_site["site"] = serde_json::json!(false);
-        assert!(summary_problem(&no_site, &records).is_some());
+        assert!(summary_problem(&no_site, &records, true).is_some());
+        assert_eq!(summary_problem(&no_site, &records, false), None, "the live website is newer and stays");
+        assert!(summary_problem(&good, &records, false).unwrap().contains("holds a website"));
         let mut released = good;
         released["released"] = serde_json::json!("2026-10-27");
-        assert!(summary_problem(&released, &records).unwrap().contains("released already"));
+        assert!(summary_problem(&released, &records, true).unwrap().contains("released already"));
+    }
+
+    #[test]
+    fn a_release_never_rolls_the_website_back() {
+        use crate::site_publish::Order;
+        let (live, commit) = ("b".repeat(40), "a".repeat(40));
+        for order in [Order::Unrecorded, Order::Same, Order::Newer] {
+            assert_eq!(kept_problem(order, Some(&live), &commit, false), Ok(false), "{order:?}: its own website");
+            assert_eq!(kept_problem(order, Some(&live), &commit, true), Ok(false), "{order:?}: staged again");
+        }
+        assert_eq!(kept_problem(Order::Older, Some(&live), &commit, false), Ok(true), "the newer live one stays");
+        let refused = kept_problem(Order::Older, Some(&live), &commit, true).unwrap_err();
+        assert!(refused.contains("earlier attempt"), "{refused}");
+        assert!(kept_problem(Order::Unrelated, Some(&live), &commit, false).unwrap_err().contains("cannot tell"));
+        let kept = StageRecord {
+            schema: SCHEMA,
+            tag: "v26.11.12".to_owned(),
+            version: "26.11.12".to_owned(),
+            stage: "v26.11.12-p7".to_owned(),
+            server: "https://x".to_owned(),
+            commit,
+            products: Vec::new(),
+            files: Vec::new(),
+            site: String::new(),
+        };
+        assert!(website_line(&kept).contains("newer and stays"));
+        let staged = StageRecord { site: "https://x/releases/staged-site/v26.11.12-p7/index.html".to_owned(), ..kept };
+        assert!(website_line(&staged).ends_with("v26.11.12-p7/index.html"));
     }
 
     #[test]

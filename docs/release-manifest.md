@@ -114,8 +114,8 @@ ZEN_RELEASES_TOKEN=<token> zen-releases publish --key publisher.key \
 | `PUT /api/v1/stage/<stage>/manifest`, `…/plugins` | Stage a signed manifest or catalog, checked as its upload is, without publishing it; `X-Zen-Base` is the SHA-256 of the live document it was made from, or `none` (bearer token, ADR-0171) |
 | `PUT /api/v1/stage/<stage>/changelog`, `PUT /api/v1/stage/<stage>/site/<path>` | Stage the changelogs, or one file of the website (bearer token) |
 | `GET /api/v1/stage/<stage>` | What a stage holds and whether it is released (bearer token) |
-| `POST /api/v1/stage/<stage>/release` | Make the stage live at once: its manifest, catalog, changelogs and website (`site/current` in the data folder); refused while the live manifest or catalog is not the one the stage was made from; a released stage answers the same again (bearer token) |
-| `GET /releases/stage/<stage>/<manifest.json\|plugins.json\|changelog.json>[.sig]`, `GET /releases/staged-site/<stage>/<path>` | A staged document or website, to check before it is released |
+| `POST /api/v1/stage/<stage>/release` | Make the stage live at once: its manifest, catalog, changelogs and website (`site/current` in the data folder), each only when the stage holds it, so a stage with only a website switches only the website (ADR-0303); refused while the live manifest or catalog is not the one the stage was made from; a released stage answers the same again (bearer token) |
+| `GET /releases/stage/<stage>/<manifest.json\|plugins.json\|changelog.json>[.sig]`, `GET /releases/staged-site/<stage>/<path>` | A staged document or website, to check before it is released; `/releases/staged-site/current/` is the live website, and its `site.json` names the commit it was built from |
 
 The server accepts a manifest only if the signature verifies with its trusted public key and every
 listed artifact is stored with the stated size and hash. It binds to loopback by default; in An artifact that the live manifest

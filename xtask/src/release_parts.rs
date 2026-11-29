@@ -87,15 +87,9 @@ fn preflight(tag: &str, version: &str, ci: &crate::ci_host::Ci) -> Result<(), St
     if let Some(problem) = ci.secrets_problem() {
         return Err(refused(format!("the stage would be refused the release secrets: {problem}")));
     }
-    let environment = github_api(&format!("environments/{ENVIRONMENT}"))?;
-    let custom = environment["deployment_branch_policy"]["custom_branch_policies"] == true;
-    let policies = if custom {
-        Some(github_api(&format!("environments/{ENVIRONMENT}/deployment-branch-policies"))?)
-    } else {
-        None
-    };
     let branch = crate::ci_host::RELEASE_BRANCH;
-    if let Some(problem) = environment_problem(&environment, policies.as_ref(), "branch", branch) {
+    let (environment, policies) = github_environment(ENVIRONMENT)?;
+    if let Some(problem) = environment_problem_of(ENVIRONMENT, &environment, policies.as_ref(), "branch", branch) {
         return Err(refused(problem));
     }
     println!(
@@ -107,7 +101,15 @@ fn preflight(tag: &str, version: &str, ci: &crate::ci_host::Ci) -> Result<(), St
 
 const ENVIRONMENT: &str = "release";
 
-fn github_api(path: &str) -> Result<serde_json::Value, String> {
+pub(crate) fn github_environment(name: &str) -> Result<(serde_json::Value, Option<serde_json::Value>), String> {
+    let environment = github_api(name, &format!("environments/{name}"))?;
+    let custom = environment["deployment_branch_policy"]["custom_branch_policies"] == true;
+    let policies =
+        if custom { Some(github_api(name, &format!("environments/{name}/deployment-branch-policies"))?) } else { None };
+    Ok((environment, policies))
+}
+
+pub(crate) fn github_api(name: &str, path: &str) -> Result<serde_json::Value, String> {
     let repository = std::env::var("GITHUB_REPOSITORY").map_err(|_| "GITHUB_REPOSITORY is not set".to_owned())?;
     let output = std::process::Command::new("gh")
         .args(["api", &format!("repos/{repository}/{path}")])
@@ -115,15 +117,16 @@ fn github_api(path: &str) -> Result<serde_json::Value, String> {
         .map_err(|error| format!("cannot run gh: {error}"))?;
     if !output.status.success() {
         return Err(format!(
-            "GitHub did not answer repos/{repository}/{path} ({}): the environment `{ENVIRONMENT}` must exist, and \
-             the job needs `actions: read`; nothing was built",
+            "GitHub did not answer repos/{repository}/{path} ({}): the environment `{name}` must exist, and the \
+             job needs `actions: read`; nothing was built",
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
     serde_json::from_slice(&output.stdout).map_err(|error| format!("{path}: {error}"))
 }
 
-pub(crate) fn environment_problem(
+pub(crate) fn environment_problem_of(
+    environment_name: &str,
     environment: &serde_json::Value,
     policies: Option<&serde_json::Value>,
     kind: &str,
@@ -134,14 +137,14 @@ pub(crate) fn environment_problem(
     });
     if !reviewed {
         return Some(format!(
-            "the environment `{ENVIRONMENT}` has no required reviewers, so nothing would ask before the secrets are \
+            "the environment `{environment_name}` has no required reviewers, so nothing would ask before the secrets are \
              used (docs/releasing.md)"
         ));
     }
     let policy = &environment["deployment_branch_policy"];
     if policy.is_null() {
         return Some(format!(
-            "the environment `{ENVIRONMENT}` allows every branch and tag; it must allow only the refs that release \
+            "the environment `{environment_name}` allows every branch and tag; it must allow only the refs that release \
              (docs/releasing.md)"
         ));
     }
@@ -151,10 +154,10 @@ pub(crate) fn environment_problem(
                 entry["type"].as_str().unwrap_or("branch") == kind
                     && matches_ref(entry["name"].as_str().unwrap_or_default(), name)
             });
-        return (!allowed).then(|| format!("the environment `{ENVIRONMENT}` does not allow the {kind} {name}"));
+        return (!allowed).then(|| format!("the environment `{environment_name}` does not allow the {kind} {name}"));
     }
     (policy["protected_branches"] == true && kind != "branch")
-        .then(|| format!("the environment `{ENVIRONMENT}` allows protected branches only, not the {kind} {name}"))
+        .then(|| format!("the environment `{environment_name}` allows protected branches only, not the {kind} {name}"))
 }
 
 pub(crate) fn matches_ref(pattern: &str, name: &str) -> bool {
@@ -612,29 +615,57 @@ mod tests {
             { "name": "v*", "type": "tag" }, { "name": "main", "type": "branch" }
         ] });
         let good = environment(reviewers(), custom.clone());
-        assert_eq!(environment_problem(&good, Some(&policies), "tag", "v26.11.11"), None);
-        assert_eq!(environment_problem(&good, Some(&policies), "branch", "main"), None);
-        assert!(environment_problem(&good, Some(&policies), "branch", "v26.11.11").unwrap().contains("does not allow"));
-        assert!(environment_problem(&good, Some(&policies), "tag", "main").is_some(), "the type counts");
-        assert!(environment_problem(&good, None, "tag", "v26.11.11").is_some(), "no policies read, nothing allowed");
+        assert_eq!(environment_problem_of(ENVIRONMENT, &good, Some(&policies), "tag", "v26.11.11"), None);
+        assert_eq!(environment_problem_of(ENVIRONMENT, &good, Some(&policies), "branch", "main"), None);
+        assert!(
+            environment_problem_of(ENVIRONMENT, &good, Some(&policies), "branch", "v26.11.11")
+                .unwrap()
+                .contains("does not allow")
+        );
+        assert!(
+            environment_problem_of(ENVIRONMENT, &good, Some(&policies), "tag", "main").is_some(),
+            "the type counts"
+        );
+        assert!(
+            environment_problem_of(ENVIRONMENT, &good, None, "tag", "v26.11.11").is_some(),
+            "no policies read, nothing allowed"
+        );
         let untyped = serde_json::json!({ "branch_policies": [{ "name": "release" }] });
-        assert_eq!(environment_problem(&good, Some(&untyped), "branch", "release"), None, "a branch by default");
+        assert_eq!(
+            environment_problem_of(ENVIRONMENT, &good, Some(&untyped), "branch", "release"),
+            None,
+            "a branch by default"
+        );
 
         let wait_only = serde_json::json!([{ "type": "wait_timer", "wait_timer": 5 }]);
         for rules in
             [serde_json::json!([]), wait_only, serde_json::json!([{ "type": "required_reviewers", "reviewers": [] }])]
         {
-            let problem = environment_problem(&environment(rules, custom.clone()), Some(&policies), "tag", "v26.11.11");
+            let problem = environment_problem_of(
+                ENVIRONMENT,
+                &environment(rules, custom.clone()),
+                Some(&policies),
+                "tag",
+                "v26.11.11",
+            );
             assert!(problem.unwrap().contains("no required reviewers"));
         }
         let open = environment(reviewers(), serde_json::Value::Null);
-        assert!(environment_problem(&open, None, "tag", "v26.11.11").unwrap().contains("every branch and tag"));
+        assert!(
+            environment_problem_of(ENVIRONMENT, &open, None, "tag", "v26.11.11")
+                .unwrap()
+                .contains("every branch and tag")
+        );
         let protected = environment(
             reviewers(),
             serde_json::json!({ "protected_branches": true, "custom_branch_policies": false }),
         );
-        assert_eq!(environment_problem(&protected, None, "branch", "release"), None);
-        assert!(environment_problem(&protected, None, "tag", "v26.11.11").unwrap().contains("protected branches only"));
+        assert_eq!(environment_problem_of(ENVIRONMENT, &protected, None, "branch", "release"), None);
+        assert!(
+            environment_problem_of(ENVIRONMENT, &protected, None, "tag", "v26.11.11")
+                .unwrap()
+                .contains("protected branches only")
+        );
     }
 
     #[test]
