@@ -30,8 +30,8 @@ platform forbids outside `zen-macos` (rule 3).
 
 ## Decision
 
-1. **The shell starts in a session of its own, on every Unix system.** `zen_env::in_own_session`
-   builds the command for both reads. It starts the running program's own executable with the
+1. **The shell starts in a session of its own, on every Unix system.** `zen_env::spawn_shell`
+   starts it for both reads. It starts the running program's own executable with the
    variable `ZEN_SESSION_HELPER` and the shell and its arguments as its arguments; that process
    calls `setsid` on itself and replaces itself with the shell (`exec`), without the variable. The
    shell keeps the process id, the working folder, the environment, the input and the outputs the
@@ -41,12 +41,21 @@ platform forbids outside `zen-macos` (rule 3).
    `zen_ui::ide::read_command_line`), Zen Toolbox and `zen`. A program that never called it (a test
    binary, a tool) starts the shell itself, as before, since its executable may not know the
    variable.
-3. **On other systems** (Windows, WebAssembly) the command is the shell itself, unchanged.
-4. **A test holds it.** `crates/platform/env/tests/terminal.rs` reads the environment from a
+3. **When the helper cannot start, the shell starts directly.** An update can replace the running
+   executable or the whole application bundle on disk while an IDE keeps running; the executable's
+   path then names nothing, or another file. When `current_exe` fails or starting the helper
+   fails (not found, permission denied...), the shell is started as before this record, in the
+   program's own session, and a warning is logged once (`log`, the crate's diagnostics). The read
+   gives the environment as before; the cost is that the terminal fault can return in that one
+   case. `zen_env::read_through` takes the helper's path as an argument, so tests choose it
+   without global state.
+4. **On other systems** (Windows, WebAssembly) the command is the shell itself, unchanged.
+5. **Tests hold it.** `crates/platform/env/tests/terminal.rs` reads the environment from a
    program that owns a pseudo-terminal, in the foreground and from a process group of its own, with
    a stand-in shell that takes the terminal as an interactive shell does and with the system's
    `zsh` and `bash`, and checks the terminal's foreground group is the same afterwards; and that the
-   timeout still ends a shell that hangs.
+   timeout still ends a shell that hangs. `a_read_whose_session_helper_cannot_start_still_gives_the_environment`
+   reads through a helper path that does not exist and one that is not a program.
 
 ## Consequences
 
@@ -55,6 +64,8 @@ platform forbids outside `zen-macos` (rule 3).
 - The shell is read without a terminal at all, as it already was for an IDE started from the
   Finder, the Dock or Zen Toolbox, so the environment it prints is the same.
 - Each read starts one more short-lived process, the executable, which replaces itself at once.
+- An IDE whose executable was replaced or removed on disk while it runs reads the shell in its own
+  session again, with the old fault, rather than losing the environment.
 - A new program that reads the login shell must call `zen_env::session_helper_main` first in its
   `main`, or its reads keep the old fault.
 
