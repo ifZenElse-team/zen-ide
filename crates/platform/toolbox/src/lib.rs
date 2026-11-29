@@ -1765,8 +1765,11 @@ fn self_update(
             zen_update::install::replace_bundle(&current, &new).map(drop).map_err(|error| error.to_string())
         }
         _ => {
-            let binary = staging.join("bin").join(zen_update::install::executable_name("zen-toolbox"));
-            let new_executable = std::fs::read(&binary).map_err(|_| "the archive has no bin/zen-toolbox".to_owned())?;
+            let bin = staging.join("bin");
+            let new_executable = ["zen-toolbox", TOOLBOX_ID]
+                .iter()
+                .find_map(|name| std::fs::read(bin.join(zen_update::install::executable_name(name))).ok())
+                .ok_or_else(|| "the archive has no bin/zen-toolbox".to_owned())?;
             zen_update::install::replace_executable(executable, &new_executable)
                 .map(drop)
                 .map_err(|error| error.to_string())

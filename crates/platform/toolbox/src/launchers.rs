@@ -177,6 +177,18 @@ mod tests {
         installation.install(id, "0.1.0", &archive(&paths)).unwrap();
     }
 
+    fn install_with_zen_cli(installation: &Installation, id: &str, name: &str) {
+        if cfg!(target_os = "macos") {
+            install_bundle(installation, id, name);
+            return;
+        }
+        let paths = [
+            format!("bin/{}", zen_update::install::executable_name(id)),
+            format!("bin/{}", zen_update::install::executable_name(ZEN_CLI)),
+        ];
+        installation.install(id, "0.1.0", &archive(&paths)).unwrap();
+    }
+
     #[test]
     fn a_posix_launcher_passes_every_argument_on() {
         assert_eq!(
@@ -207,7 +219,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
         let installation = Installation::new(dir.path().join("tools")).with_applications(dir.path().join("Apps"));
-        install_bundle(&installation, "gogarden", "GoGarden");
+        install_with_zen_cli(&installation, "gogarden", "GoGarden");
         let bin = dir.path().join("bin");
         let installations = std::slice::from_ref(&installation);
         let mut report = generate(&catalog(), installations, &bin, Shell::Posix).unwrap();
@@ -229,7 +241,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
         let installation = Installation::new(dir.path().join("tools")).with_applications(dir.path().join("Apps"));
-        install_bundle(&installation, "gogarden", "GoGarden");
+        install_with_zen_cli(&installation, "gogarden", "GoGarden");
         let bin = dir.path().join("bin");
         let mut report = generate(&catalog(), std::slice::from_ref(&installation), &bin, Shell::Posix).unwrap();
         let zsh = CompletionShell::Zsh.file(&home);
@@ -252,6 +264,45 @@ mod tests {
         }
     }
 
+    #[test]
+    fn an_installed_program_and_the_zen_cli_beside_it_get_launchers_for_this_system() {
+        let dir = tempfile::tempdir().unwrap();
+        let installation = Installation::new(dir.path().join("tools"));
+        let paths = [
+            format!("bin/{}", zen_update::install::executable_name("gogarden")),
+            format!("bin/{}", zen_update::install::executable_name(ZEN_CLI)),
+        ];
+        installation.install("gogarden", "0.1.0", &archive(&paths)).unwrap();
+        let program = executable(&installation, "gogarden").unwrap();
+        assert_eq!(program.file_name().unwrap().to_string_lossy(), zen_update::install::executable_name("gogarden"));
+        let zen = zen_cli(&installation, "gogarden").unwrap();
+        assert_eq!(zen, program.with_file_name(zen_update::install::executable_name(ZEN_CLI)));
+        if cfg!(windows) {
+            assert!(zen.ends_with("zen.exe"), "{}", zen.display());
+        }
+
+        let shell = Shell::current();
+        let bin = dir.path().join("bin");
+        let mut report = generate(&catalog(), std::slice::from_ref(&installation), &bin, shell).unwrap();
+        let launchers = [bin.join(shell.file_name("gogarden")), bin.join(shell.file_name(ZEN_CLI))];
+        assert_eq!(report.written, launchers);
+        let text = fs::read_to_string(&launchers[1]).unwrap();
+        assert_eq!(text, script(zen.to_str().unwrap(), shell));
+        let home = dir.path().join("home");
+        fs::create_dir_all(home.join(".config/fish")).unwrap();
+        follow_with_completions(&mut report, &home, shell).unwrap();
+        assert_eq!(
+            report.written.len(),
+            if shell == Shell::Posix { 5 } else { 2 },
+            "completions only for a POSIX shell: {report:?}"
+        );
+
+        installation.uninstall("gogarden").unwrap();
+        let report = generate(&catalog(), std::slice::from_ref(&installation), &bin, shell).unwrap();
+        assert_eq!(report.removed, launchers, "uninstalling the last IDE takes zen too");
+    }
+
+    #[cfg(not(windows))]
     #[test]
     fn a_bundle_launcher_starts_the_executable_inside_the_bundle_and_zen_its_zen_cli() {
         let dir = tempfile::tempdir().unwrap();

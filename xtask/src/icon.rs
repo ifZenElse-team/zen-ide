@@ -123,6 +123,35 @@ pub(crate) fn product_png(id: &str, size: u32) -> Result<Vec<u8>, String> {
     }
 }
 
+pub(crate) const ICO_SIZES: [u32; 6] = [16, 24, 32, 48, 64, 256];
+
+pub(crate) fn product_ico(id: &str) -> Result<Vec<u8>, String> {
+    let images =
+        ICO_SIZES.iter().map(|&size| product_png(id, size).map(|png| (size, png))).collect::<Result<Vec<_>, _>>()?;
+    Ok(ico(&images))
+}
+
+pub(crate) fn ico(images: &[(u32, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&(images.len() as u16).to_le_bytes());
+    let mut offset = 6 + 16 * images.len() as u32;
+    for (size, png) in images {
+        let side = if *size >= 256 { 0 } else { *size as u8 };
+        out.extend_from_slice(&[side, side, 0, 0]);
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&32u16.to_le_bytes());
+        out.extend_from_slice(&(png.len() as u32).to_le_bytes());
+        out.extend_from_slice(&offset.to_le_bytes());
+        offset += png.len() as u32;
+    }
+    for (_, png) in images {
+        out.extend_from_slice(png);
+    }
+    out
+}
+
 pub(crate) fn write_iconset_from_svg(directory: &std::path::Path, svg: &[u8]) -> Result<(), String> {
     let tree = resvg::usvg::Tree::from_data(svg, &resvg::usvg::Options::default())
         .map_err(|error| format!("invalid icon SVG: {error}"))?;
@@ -155,6 +184,19 @@ pub(crate) fn write_iconset(directory: &std::path::Path, colors: ([u8; 3], [u8; 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_ico_holds_one_png_per_size_with_a_directory_that_points_at_it() {
+        let images = [(16, b"\x89PNG-a".to_vec()), (256, b"\x89PNG-bc".to_vec())];
+        let ico = ico(&images);
+        assert_eq!(&ico[..6], &[0, 0, 1, 0, 2, 0]);
+        assert_eq!(&ico[6..10], &[16, 16, 0, 0]);
+        assert_eq!(&ico[22..26], &[0, 0, 0, 0], "256 is written as 0");
+        let size = u32::from_le_bytes(ico[30..34].try_into().unwrap()) as usize;
+        let offset = u32::from_le_bytes(ico[34..38].try_into().unwrap()) as usize;
+        assert_eq!(&ico[offset..offset + size], b"\x89PNG-bc");
+        assert_eq!(ico.len(), 6 + 32 + 6 + 7);
+    }
 
     #[test]
     fn product_svgs_render() {

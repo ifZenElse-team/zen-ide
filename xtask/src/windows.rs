@@ -39,8 +39,8 @@ pub(crate) fn release(args: &[String]) -> Result<(), String> {
     let folder = dist.join(name);
     std::fs::create_dir_all(folder.join("bin")).map_err(|error| error.to_string())?;
     let exe = built.join(format!("{}.exe", product.binary));
-    std::fs::copy(&exe, folder.join("bin").join(format!("{id}.exe")))
-        .map_err(|error| format!("{}: {error}", exe.display()))?;
+    let update_only =
+        crate::native::place_programs(&product, crate::native::Platform::Windows, &exe, &folder.join("bin"))?;
     if id != "toolbox" {
         bundle_plugins(id, &folder.join("Resources/plugins"))?;
     }
@@ -55,6 +55,9 @@ pub(crate) fn release(args: &[String]) -> Result<(), String> {
         Command::new("tar").env("COPYFILE_DISABLE", "1").arg("-czf").arg(&archive).arg("-C").arg(&folder).arg("."),
         "tar",
     )?;
+    for extra in &update_only {
+        std::fs::remove_file(extra).map_err(|error| format!("{}: {error}", extra.display()))?;
+    }
     let zip_name = format!("{}-{version}-{PLATFORM}.zip", name.replace(' ', "-"));
     let zip = dist.join(&zip_name);
     run(Command::new("zip").args(["-qr", "-X"]).arg(&zip_name).arg(name).current_dir(&dist), "zip")?;

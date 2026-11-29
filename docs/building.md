@@ -136,11 +136,50 @@ The Linux and Windows packages are cross-built, on a Mac or on Linux, as the rel
 - **Windows:** MinGW-w64 (`brew install mingw-w64`, or `sudo apt install gcc-mingw-w64-x86-64
   mingw-w64-x86-64-dev`) and `rustup target add x86_64-pc-windows-gnu`.
 
+The Windows build of Zen Toolbox also needs `windres` for its icon and version
+(`apps/zen-toolbox/build.rs`); MinGW-w64 has it (`x86_64-w64-mingw32-windres`).
+
 ### Windows
 
-The project builds its Windows programs by cross-compiling, above; CI and the release do the same.
-Building natively on Windows with the `x86_64-pc-windows-gnu` or `-msvc` toolchain is not checked
-anywhere, so it may or may not work.
+The released Windows programs are cross-compiled, above. Zen Toolbox is also built natively on
+Windows, with the `x86_64-pc-windows-msvc` toolchain and the C runtime linked statically, and packed
+as a per-user installer (an MSI, [ADR-0304](adr/0304-a-native-windows-build-and-installer-of-zen-toolbox.md)):
+the workflow **Windows (native)** builds it on `windows-latest`, starts it, runs the tests of its
+crates (`zen-toolbox-app`, `zen-toolbox`, `zen-update`) and checks the installer. The IDEs and the
+rest of the workspace are not built or tested natively on Windows yet.
+
+What you need on Windows 10 or 11 (x64):
+
+- Rust through rustup with the MSVC toolchain (the default on Windows);
+- the Microsoft C++ Build Tools with the workload "Desktop development with C++": the linker, and
+  `rc.exe` from the Windows SDK for the program's icon and version (set `RC` to its path if the
+  build does not find it);
+- for the installer, the .NET SDK (8 or later) and `curl` (Windows has it).
+
+```powershell
+cargo build --release -p zen-toolbox-app                       # target\release\zen-toolbox.exe
+cargo xtask windows-installer build                             # the installer of the published version
+cargo xtask windows-installer build --version 0.0.1 --out out   # the same, any version
+cargo xtask windows-installer check out\Zen-Toolbox-0.0.1-windows-x86_64.msi --screenshot shot.png
+```
+
+`windows-installer build` builds `zen-toolbox.exe` for `x86_64-pc-windows-msvc` with the version
+(the newest Zen Toolbox the release list has for Windows, unless `--version` says otherwise),
+renders its icon, lays it out with its licence notices, downloads WiX Toolset 5.0.2 from nuget.org
+once (checked by its SHA-256, into `target\windows-installer\`) and packs
+`Zen-Toolbox-<version>-windows-x86_64.msi` with its `.sha256` into `target\windows-installer\out\`
+or `--out`. `--package-only` packs the program an earlier build laid out, under another version,
+for testing an upgrade. `windows-installer check` installs the installer for the current user
+(`msiexec /qn`, no administrator rights), checks the program, the licence notices, the Start menu
+shortcut and the entry in Installed apps, starts the installed program with `--screenshot`,
+optionally installs `--older <msi>` first and checks that the newer one upgrades it and that the
+older one is then refused, uninstalls it and checks that it is gone and that
+`%LOCALAPPDATA%\Zen Toolbox` (the IDEs and settings) is kept. It changes the machine's real install,
+so run it where Zen Toolbox is not installed.
+
+`ZEN_UI_SCREENSHOT` works on Windows as elsewhere, also on a hosted runner without a graphics card:
+there the renderer draws with Direct3D 12 (the default, and `WGPU_BACKEND=dx12`), while
+`WGPU_BACKEND=vulkan` and `gl` find no usable device.
 
 ## How long, and how much space
 
@@ -150,6 +189,11 @@ On a Mac with Apple M5 (10 cores) and `CARGO_BUILD_JOBS=6`, from an empty `targe
 |---|---|---|
 | `cargo build --release -p go-garden` | 12 min 27 s | 2.6 GB; the program is 119 MB |
 | then `cargo xtask release-build gogarden 0.0.0 --trial` | 4 min 28 s: the bundled plug-ins, the licence notices and the packing; the program was built already | 3.1 GB; the archive is 73 MB, with its bundled plug-ins |
+
+On GitHub's `windows-latest` runner (4 cores), from an empty `target\`: `cargo xtask windows-installer
+build` takes about 22 minutes, nearly all of it the release build of `zen-toolbox.exe` (24 MB; the
+installer is 8 MB); building the tests of the Zen Toolbox crates in debug takes 7 to 9 minutes and
+running them a few seconds.
 
 Each IDE shares most of the build with the others, so a second one takes a fraction of the first.
 A debug build (`cargo run`) compiles faster and takes more space; the whole workspace with its tests
