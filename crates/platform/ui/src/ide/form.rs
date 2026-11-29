@@ -35,6 +35,7 @@ pub(super) fn outlined(ui: &mut Ui, enabled: bool, button: egui::Button<'_>, bor
     outlined_with(ui, button, border, |ui, button| ui.add_enabled(enabled, button))
 }
 
+#[expect(clippy::disallowed_methods, reason = "the one place that outlines a button")]
 pub(super) fn outlined_with<'a, R>(
     ui: &mut Ui,
     button: egui::Button<'a>,

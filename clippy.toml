@@ -1,0 +1,3 @@
+disallowed-methods = [
+    { path = "egui::Button::stroke", reason = "an outlined button goes through `form::outlined` in zen-ui, which keeps its size in every state" },
+]

@@ -44,7 +44,7 @@ Zen IDE builds with the latest stable Rust only ([ADR-0013](adr/0013-msrv-latest
 | Step | Command | Fails when |
 |---|---|---|
 | format | `cargo fmt --all --check` | Code is not formatted; fix with `cargo fmt --all` |
-| clippy | `cargo clippy --workspace --all-targets -- -D warnings` | Any lint warning |
+| clippy | `cargo clippy --workspace --all-targets -- -D warnings` | Any lint warning, or a method `clippy.toml` disallows: `egui::Button::stroke` outside `form::outlined_with` in zen-ui, the one place that outlines a button so that it keeps its size in every state |
 | test | `cargo test --workspace` | Any failing test |
 | layers | `cargo xtask layers` | A layering rule is broken ([ADR-0014](adr/0014-refined-layer-model.md)) |
 | comments | `cargo xtask comments` | Any comment other than `// SAFETY:`, a lone one-line `// WHY:`, or the docs of a command schema or clap type ([ADR-0194](adr/0194-comments.md)) |
