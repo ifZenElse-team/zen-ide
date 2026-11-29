@@ -1,6 +1,6 @@
 # ADR-0305: The login shell is read in a session of its own
 
-- **Status:** Proposed
+- **Status:** Accepted (the owner, 2026-11-29)
 - **Date:** 2026-11-29
 - **Extends:** [ADR-0294](0294-the-login-shells-environment.md) (the login shell's environment),
   [ADR-0043](0043-toolbox-settings-and-shell-launchers.md) (whether a launcher's folder is on the
