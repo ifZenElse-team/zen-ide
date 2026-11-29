@@ -182,6 +182,7 @@ const TEMPLATE: &str = r##"<!doctype html>
 <meta name="theme-color" content="#161719" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238B7CF8'/%3E%3Cstop offset='1' stop-color='%234338CA'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M35 16.3A16 16 0 1 1 23.4 18.5' fill='none' stroke='%23fff' stroke-width='5.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../site.css">
+<script>(function () { var root = document.documentElement; root.classList.add("js"); try { var theme = localStorage.getItem("zen-theme"); if (theme === "light" || theme === "dark") root.setAttribute("data-theme", theme); } catch (e) {} })();</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -226,17 +227,28 @@ const TEMPLATE: &str = r##"<!doctype html>
 
 <footer class="footer">
   <div class="wrap">
-    <ul class="footer-links">
-      <li><a href="/docs/">Documentation</a></li>
-      <li><a href="/changelog.html">Changelog</a></li>
-      <li><a href="/privacy/">Privacy</a></li>
-      <li><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
-      <li><a href="https://github.com/ifZenElse-team/zen-ide#license">Licence</a></li>
-    </ul>
+    <div class="footer-top">
+      <ul class="footer-links">
+        <li><a href="/docs/">Documentation</a></li>
+        <li><a href="/changelog.html">Changelog</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
+        <li><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
+        <li><a href="https://github.com/ifZenElse-team/zen-ide#license">Licence</a></li>
+      </ul>
+      <div class="theme-switch" role="group" aria-labelledby="theme-label">
+        <span class="label" id="theme-label">Theme</span>
+        <span class="options">
+          <button type="button" data-theme-choice="system" aria-pressed="true">System</button>
+          <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+        </span>
+      </div>
+    </div>
     <p>Zen IDE is made by <strong>ifzenelse</strong>. Code licensed under MIT or Apache-2.0, at your option.</p>
     <p class="legal">Rust is a trademark of the Rust Foundation. Oracle, Java, MySQL, and NetSuite are registered trademarks of Oracle and/or its affiliates. Kotlin® is a registered trademark of the Kotlin Foundation. Other names may be trademarks of their respective owners. Zen IDE is an independent project and is not affiliated with, sponsored by or endorsed by any of them or by any other IDE vendor.</p>
   </div>
 </footer>
+<script src="../site.js" defer></script>
 </body>
 </html>
 "##;
@@ -267,6 +279,74 @@ mod tests {
 
     const NOTICE: &str = "Zen IDE is an independent project and is not affiliated with, sponsored by or endorsed by";
 
+    fn assert_theme_choice(html: &str, file: &str) {
+        let head = html.split("</head>").next().unwrap_or_default();
+        assert!(
+            head.contains("localStorage.getItem(\"zen-theme\")"),
+            "{file}: the theme is set before the first paint"
+        );
+        assert!(html.contains("class=\"theme-switch\" role=\"group\""), "{file}: the theme choice");
+        for choice in ["system", "light", "dark"] {
+            assert!(html.contains(&format!("data-theme-choice=\"{choice}\"")), "{file}: {choice}");
+        }
+    }
+
+    fn texts<'a>(html: &'a str, open: &str, close: &str) -> Vec<&'a str> {
+        html.split(open)
+            .skip(1)
+            .filter_map(|rest| rest.split_once('>'))
+            .filter_map(|(_, rest)| rest.split(close).next())
+            .collect()
+    }
+
+    #[test]
+    fn the_landing_page_shows_the_released_ides_and_states_no_count_of_them() {
+        let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("../deploy/releases/site");
+        let html = std::fs::read_to_string(site.join("index.html")).unwrap();
+        let cards: Vec<(String, String)> = html
+            .split("<li class=\"product\"><img src=\"/icons/products/")
+            .skip(1)
+            .map(|card| {
+                let id = card.split(".svg").next().unwrap_or_default().to_owned();
+                let name = card.split("<h3>").nth(1).and_then(|rest| rest.split("</h3>").next()).unwrap_or_default();
+                (id, name.to_owned())
+            })
+            .collect();
+        let released: Vec<(String, String)> =
+            crate::release::IDES.iter().map(|(id, name, _)| ((*id).to_owned(), (*name).to_owned())).collect();
+        assert_eq!(cards, released, "a card for every released IDE, in the release order");
+        const NUMBERS: [&str; 19] = [
+            "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+            "fourteen", "fifteen", "twenty", "dozen", "dozens", "hundred", "hundreds",
+        ];
+        for file in ["index.html", "changelog.html", "privacy/index.html"] {
+            let html = std::fs::read_to_string(site.join(file)).unwrap();
+            let html: String = html
+                .split("<script")
+                .enumerate()
+                .map(
+                    |(at, part)| if at == 0 { part } else { part.split_once("</script>").map_or("", |(_, rest)| rest) },
+                )
+                .collect();
+            let mut copy = texts(&html, "<h1", "</h1>");
+            copy.extend(texts(&html, "<h2", "</h2>"));
+            copy.extend(texts(&html, "<h3", "</h3>"));
+            copy.extend(texts(&html, "<p class=\"lead\"", "</p>"));
+            copy.extend(texts(&html, "<title", "</title>"));
+            copy.extend(
+                html.split("name=\"description\" content=\"").skip(1).filter_map(|rest| rest.split('"').next()),
+            );
+            for text in copy.iter().map(|text| text.replace("Apache-2.0", "Apache")) {
+                let words: Vec<String> = text.split(|c: char| !c.is_alphanumeric()).map(str::to_lowercase).collect();
+                assert!(
+                    !text.chars().any(|c| c.is_ascii_digit())
+                        && !words.iter().any(|word| NUMBERS.contains(&word.as_str())),
+                    "{file}: a typed count goes stale as products are added: {text}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_chapter_uses_the_shared_stylesheet_and_links_its_neighbours() {
         let pages = [sample("one", "One"), sample("two", "Two"), sample("three", "Three")];
@@ -277,6 +357,8 @@ mod tests {
         assert!(html.contains("href=\"one.html\" rel=\"prev\"") && html.contains("href=\"three.html\" rel=\"next\""));
         assert!(html.contains("<a class=\"skip\" href=\"#main\">") && html.contains("<main id=\"main\""));
         assert!(html.contains(NOTICE));
+        assert!(html.contains("<script src=\"../site.js\" defer></script>"));
+        assert_theme_choice(&html, "a chapter");
         let first = layout(&pages, Some(0), "");
         assert!(!first.contains("rel=\"prev\"") && first.contains("rel=\"next\""));
         assert!(!layout(&pages, None, "").contains("class=\"pager\""));
@@ -292,15 +374,16 @@ mod tests {
             let html = std::fs::read_to_string(site.join(file)).unwrap();
             assert!(html.contains(&format!("<link rel=\"stylesheet\" href=\"{stylesheet}\">")), "{file}");
             assert!(!html.contains("<style") && !html.contains("@font-face") && !html.contains("/fonts/"), "{file}");
-            assert!(
-                !html.contains("<script src")
-                    && !html.contains("src=\"http")
-                    && !html.contains("<link rel=\"stylesheet\" href=\"http"),
-                "{file}"
-            );
+            assert!(!html.contains("src=\"http") && !html.contains("<link rel=\"stylesheet\" href=\"http"), "{file}");
+            let script = stylesheet.replace("site.css", "site.js");
+            for source in html.split("<script src=\"").skip(1).filter_map(|rest| rest.split('"').next()) {
+                assert_eq!(source, script, "{file}: only the site's own script");
+            }
+            assert_theme_choice(&html, file);
             assert!(html.contains("<a class=\"skip\" href=\"#main\">") && html.contains("id=\"main\""), "{file}");
             assert!(html.contains(NOTICE), "{file}: the independence notice");
         }
+        assert!(site.join("site.js").is_file());
         let css = std::fs::read_to_string(site.join("site.css")).unwrap();
         assert!(!css.contains("url(") && !css.contains("@import") && !css.contains("@font-face"));
     }
