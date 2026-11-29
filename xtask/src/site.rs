@@ -70,7 +70,7 @@ fn page(slug: String, text: &str) -> Option<Page> {
     let (first, rest) = text.split_once('\n')?;
     let title = first.strip_prefix("# ")?.trim().to_owned();
     let summary = rest.trim_start().split("\n\n").next().unwrap_or_default().replace('\n', " ");
-    let summary = LINK.replace_all(&summary, "$1").replace(['*', '`'], "");
+    let summary = LINK.replace_all(&summary, "$1").replace(['*', '`'], "").trim().to_owned();
     let mut body = String::new();
     html::push_html(&mut body, Parser::new_ext(rest, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH));
     Some(Page { slug, title, summary, body })

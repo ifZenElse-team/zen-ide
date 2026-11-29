@@ -116,12 +116,15 @@
   }
 
   function show() {
-    var id = decodeURIComponent(location.hash.slice(1)) || (changelogs[0] && changelogs[0].id);
-    var log = changelogs.filter(function (log) { return log.id === id; })[0] || changelogs[0];
+    var first = changelogs.filter(function (log) { return log.id === "gogarden"; })[0] || changelogs[0];
+    var id = decodeURIComponent(location.hash.slice(1)) || (first && first.id);
+    var log = changelogs.filter(function (log) { return log.id === id; })[0] || first;
     if (!log) { main.innerHTML = '<p class="message">No releases yet.</p>'; return; }
     Array.prototype.forEach.call(nav.querySelectorAll("a"), function (link) {
       if (link.dataset.id === log.id) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
     });
+    var plugins = document.getElementById("plugins");
+    if (plugins && log.kind === "plugin") plugins.open = true;
     document.title = log.name + " Changelog";
     if (!log.releases.length) { main.innerHTML = '<p class="empty">No releases yet.</p>'; return; }
     main.innerHTML = log.releases.map(function (release) {
@@ -141,10 +144,11 @@
       ["product", "plugin"].forEach(function (kind) {
         var logs = changelogs.filter(function (log) { return log.kind === kind; });
         if (!logs.length) return;
-        if (kind === "plugin") html.push('<p class="label chips-group">Plug-ins</p>');
+        if (kind === "plugin") html.push('<details class="chips-more" id="plugins"><summary>Plug-ins (' + logs.length + ')</summary><div class="chips">');
         logs.forEach(function (log) {
           html.push('<a href="#' + escape(log.id) + '" data-id="' + escape(log.id) + '">' + escape(log.name.replace(/ plug-in$/, "")) + "</a>");
         });
+        if (kind === "plugin") html.push("</div></details>");
       });
       nav.innerHTML = html.join("");
       show();
