@@ -94,12 +94,37 @@ jobs:
             --older "$env:RUNNER_TEMP\older\Zen-Toolbox-0.0.1-windows-x86_64.msi" `
             --screenshot "$env:RUNNER_TEMP\checks\installed.png"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install and uninstall as a standard user, without administrator rights
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          $shared = 'C:\Users\Public\zen-toolbox-check'
+          New-Item -ItemType Directory -Force $shared | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\installer\Zen-Toolbox-$env:VERSION-windows-x86_64.msi" "$shared\installer.msi"
+          $letters = [char[]]'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+          $password = (-join (1..24 | ForEach-Object { $letters | Get-Random })) + 'aZ9!'
+          net user zentest $password /add | Out-Null
+          if ($LASTEXITCODE) { throw 'cannot add the user' }
+          $groups = net localgroup Administrators
+          if ($groups -match '^zentest$') { throw 'the user is an administrator' }
+          icacls $shared /grant 'zentest:(OI)(CI)M' | Out-Null
+          $credential = New-Object System.Management.Automation.PSCredential('zentest', (ConvertTo-SecureString $password -AsPlainText -Force))
+          $install = Start-Process msiexec -ArgumentList "/i `"$shared\installer.msi`" /qn /l*v `"$shared\standard-install.log`"" -Credential $credential -LoadUserProfile -Wait -PassThru
+          Write-Output "installed by a standard user: exit code $($install.ExitCode)"
+          $exe = 'C:\Users\zentest\AppData\Local\Programs\Zen Toolbox\bin\zen-toolbox.exe'
+          if ($install.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "not installed for the standard user" }
+          Write-Output "ok: $exe"
+          $remove = Start-Process msiexec -ArgumentList "/x `"$shared\installer.msi`" /qn /l*v `"$shared\standard-uninstall.log`"" -Credential $credential -LoadUserProfile -Wait -PassThru
+          Write-Output "uninstalled by the standard user: exit code $($remove.ExitCode)"
+          if ($remove.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'not uninstalled' }
+          Write-Output 'ok: gone'
       - name: Keep the logs of the checks
         if: always()
         run: |
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\checks" | Out-Null
           if (Test-Path target\windows-installer\logs) { Copy-Item -Recurse target\windows-installer\logs "$env:RUNNER_TEMP\checks\" }
           Copy-Item target\windows-installer\*.wxs "$env:RUNNER_TEMP\checks\" -ErrorAction SilentlyContinue
+          Copy-Item C:\Users\Public\zen-toolbox-check\*.log "$env:RUNNER_TEMP\checks\" -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toolbox-windows-installer

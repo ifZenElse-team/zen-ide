@@ -415,13 +415,47 @@ pub(crate) fn parse_reg_query(output: &str) -> Vec<UninstallEntry> {
     entries
 }
 
-fn uninstall_entries(root: &str) -> Vec<UninstallEntry> {
-    let key = format!(r"{root}\Software\Microsoft\Windows\CurrentVersion\Uninstall");
-    let Ok(output) = Command::new("reg").args(["query", &key, "/s"]).output() else { return Vec::new() };
+fn reg_entries(key: &str, name: &str) -> Vec<UninstallEntry> {
+    let Ok(output) = Command::new("reg").args(["query", key, "/s"]).output() else { return Vec::new() };
     parse_reg_query(&String::from_utf8_lossy(&output.stdout))
         .into_iter()
-        .filter(|entry| entry.value("DisplayName") == Some(PRODUCT))
+        .filter(|entry| entry.value(name) == Some(PRODUCT))
         .collect()
+}
+
+pub(crate) fn sid_of(whoami: &str) -> Option<String> {
+    whoami
+        .trim()
+        .rsplit(',')
+        .next()
+        .map(|field| field.trim().trim_matches('"').to_owned())
+        .filter(|sid| sid.starts_with("S-1-"))
+}
+
+fn current_sid() -> Result<String, String> {
+    let output = Command::new("whoami")
+        .args(["/user", "/fo", "csv", "/nh"])
+        .output()
+        .map_err(|error| format!("cannot run whoami: {error}"))?;
+    sid_of(&String::from_utf8_lossy(&output.stdout)).ok_or_else(|| "whoami names no SID".to_owned())
+}
+
+const USER_DATA: &str = r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData";
+
+fn uninstall_entries(sid: &str) -> Vec<UninstallEntry> {
+    reg_entries(&format!(r"{USER_DATA}\{sid}\Products"), "DisplayName")
+}
+
+fn machine_entries() -> Vec<UninstallEntry> {
+    let mut entries = reg_entries(&format!(r"{USER_DATA}\S-1-5-18\Products"), "DisplayName");
+    entries.extend(reg_entries(r"HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall", "DisplayName"));
+    entries
+}
+
+fn advertised_icon() -> Option<String> {
+    reg_entries(r"HKCU\Software\Microsoft\Installer\Products", "ProductName")
+        .first()
+        .and_then(|entry| entry.value("ProductIcon").map(str::to_owned))
 }
 
 fn expect(condition: bool, what: &str) -> Result<(), String> {
@@ -438,9 +472,10 @@ fn check(installer: &Path, older: Option<&Path>, screenshot: Option<String>) -> 
         return Err("the installer is checked on Windows".to_owned());
     }
     let places = installed()?;
+    let sid = current_sid()?;
     let logs = std::path::absolute(work_dir().join("logs")).map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&logs).map_err(|error| error.to_string())?;
-    expect(!places.folder.exists() && uninstall_entries("HKCU").is_empty(), "Zen Toolbox is not installed yet")?;
+    expect(!places.folder.exists() && uninstall_entries(&sid).is_empty(), "Zen Toolbox is not installed yet")?;
     std::fs::create_dir_all(&places.data).map_err(|error| error.to_string())?;
     let keep = places.data.join("kept-by-the-uninstaller.txt");
     std::fs::write(&keep, "the user's data\n").map_err(|error| error.to_string())?;
@@ -448,7 +483,7 @@ fn check(installer: &Path, older: Option<&Path>, screenshot: Option<String>) -> 
     if let Some(older) = older {
         let code = msiexec(&["/i"], older, &logs.join("install-older.log"))?;
         expect(code == 0, &format!("the older installer installs (exit code {code})"))?;
-        let entries = uninstall_entries("HKCU");
+        let entries = uninstall_entries(&sid);
         expect(entries.len() == 1, "one entry in Installed apps")?;
         println!("older: {:?}", entries[0].value("DisplayVersion"));
     }
@@ -458,16 +493,18 @@ fn check(installer: &Path, older: Option<&Path>, screenshot: Option<String>) -> 
     expect(exe.is_file(), &format!("{} exists", exe.display()))?;
     expect(places.folder.join(r"Licenses\THIRD-PARTY-NOTICES").is_file(), "the licence notices are installed")?;
     expect(places.shortcut.is_file(), &format!("the Start menu shortcut {} exists", places.shortcut.display()))?;
-    let entries = uninstall_entries("HKCU");
-    expect(entries.len() == 1, &format!("one entry in Installed apps, under HKCU: {entries:?}"))?;
+    let entries = uninstall_entries(&sid);
+    expect(entries.len() == 1, &format!("one entry in Installed apps, for this user ({sid}): {entries:?}"))?;
     let entry = &entries[0];
     println!("{}", entry.key);
     for (name, value) in &entry.values {
         println!("  {name} = {value}");
     }
     expect(entry.value("Publisher") == Some(PUBLISHER), "the publisher is ifzenelse")?;
-    expect(entry.value("DisplayIcon").is_some(), "the entry has an icon")?;
-    expect(uninstall_entries("HKLM").is_empty(), "nothing is registered for the whole machine")?;
+    expect(entry.value("UninstallString").is_some_and(|line| line.contains("MsiExec")), "it uninstalls with msiexec")?;
+    let icon = advertised_icon();
+    expect(icon.as_deref().is_some_and(|icon| icon.ends_with(".ico")), &format!("the product has its icon: {icon:?}"))?;
+    expect(machine_entries().is_empty(), "nothing is registered for the whole machine")?;
     let version = entry.value("DisplayVersion").unwrap_or_default().to_owned();
     expect(
         installer.file_name().is_some_and(|name| name.to_string_lossy() == installer_name(&version)),
@@ -478,7 +515,7 @@ fn check(installer: &Path, older: Option<&Path>, screenshot: Option<String>) -> 
         let code = msiexec(&["/i"], older, &logs.join("downgrade.log"))?;
         expect(code != 0, &format!("an older installer does not downgrade (exit code {code})"))?;
         expect(
-            uninstall_entries("HKCU").first().and_then(|e| e.value("DisplayVersion")) == Some(&version),
+            uninstall_entries(&sid).first().and_then(|e| e.value("DisplayVersion")) == Some(&version),
             "the version stays",
         )?;
     }
@@ -492,7 +529,7 @@ fn check(installer: &Path, older: Option<&Path>, screenshot: Option<String>) -> 
     expect(!exe.exists(), "the program is gone")?;
     expect(!places.folder.exists(), &format!("{} is gone", places.folder.display()))?;
     expect(!places.shortcut.exists(), "the shortcut is gone")?;
-    expect(uninstall_entries("HKCU").is_empty(), "the entry in Installed apps is gone")?;
+    expect(uninstall_entries(&sid).is_empty(), "the entry in Installed apps is gone")?;
     expect(keep.is_file(), &format!("the user's data in {} is kept", places.data.display()))?;
     Ok(())
 }
@@ -679,6 +716,12 @@ mod tests {
         assert!(msi_version_problem("256.0.0").is_some());
         assert!(msi_version_problem("26.11").is_some());
         assert_eq!(installer_name("0.3.18"), "Zen-Toolbox-0.3.18-windows-x86_64.msi");
+    }
+
+    #[test]
+    fn the_sid_is_read_from_whoami() {
+        assert_eq!(sid_of("\"runner\\runneradmin\",\"S-1-5-21-1-2-3-500\"\r\n").as_deref(), Some("S-1-5-21-1-2-3-500"));
+        assert_eq!(sid_of("ERROR"), None);
     }
 
     #[test]
