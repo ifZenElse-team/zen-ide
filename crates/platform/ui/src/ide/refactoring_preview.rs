@@ -462,9 +462,8 @@ impl PreviewTab {
             )
             .min_size(vec2(84.0, 28.0))
             .corner_radius(6)
-            .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::new(1.0, p.button_border));
-            let response = ui.add(cancel);
+            .fill(Color32::TRANSPARENT);
+            let response = super::form::outlined(ui, true, cancel, p.button_border);
             self.buttons.push(response.rect);
             if response.clicked() {
                 actions.push(self.cancel_action());

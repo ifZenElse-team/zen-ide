@@ -463,9 +463,8 @@ fn small_button(ui: &mut Ui, p: &IdePalette, text: String, enabled: bool) -> boo
     let button = egui::Button::new(egui::RichText::new(text).font(theme::regular(12.5)).color(p.text))
         .min_size(vec2(0.0, 26.0))
         .corner_radius(5)
-        .fill(Color32::TRANSPARENT)
-        .stroke(Stroke::new(1.0, p.button_border));
-    ui.add_enabled(enabled, button).clicked()
+        .fill(Color32::TRANSPARENT);
+    super::form::outlined(ui, enabled, button, p.button_border).clicked()
 }
 
 fn edit_dialog(ui: &Ui, p: &IdePalette, registry: &Registry, edit: &mut EditMacros) -> Option<EditAnswer> {

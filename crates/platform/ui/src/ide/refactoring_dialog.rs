@@ -234,14 +234,14 @@ impl Form {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            let small = |text: String| {
-                egui::Button::new(egui::RichText::new(text).font(theme::regular(12.5)).color(p.text))
+            let small = |ui: &mut Ui, enabled: bool, text: String| {
+                let button = egui::Button::new(egui::RichText::new(text).font(theme::regular(12.5)).color(p.text))
                     .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border))
                     .corner_radius(4)
-                    .min_size(vec2(0.0, 24.0))
+                    .min_size(vec2(0.0, 24.0));
+                super::form::outlined(ui, enabled, button, p.button_border)
             };
-            let add = ui.add(small(t!("ide-refactoring-table-add")));
+            let add = small(ui, true, t!("ide-refactoring-table-add"));
             self.buttons.insert("tableAdd", add.rect);
             if add.clicked() {
                 let new_row = if field.new_row.is_object() { field.new_row.clone() } else { json!({}) };
@@ -250,7 +250,7 @@ impl Form {
                 selected = Some(at);
                 changed = true;
             }
-            let remove = ui.add_enabled(selected.is_some(), small(t!("ide-refactoring-table-remove")));
+            let remove = small(ui, selected.is_some(), t!("ide-refactoring-table-remove"));
             self.buttons.insert("tableRemove", remove.rect);
             if remove.clicked()
                 && let Some(row) = selected
@@ -260,7 +260,7 @@ impl Form {
                 changed = true;
             }
             let up = selected.is_some_and(|row| row > 0);
-            let moved_up = ui.add_enabled(up, small(t!("ide-refactoring-table-up")));
+            let moved_up = small(ui, up, t!("ide-refactoring-table-up"));
             self.buttons.insert("tableUp", moved_up.rect);
             if moved_up.clicked()
                 && let Some(row) = selected
@@ -270,7 +270,7 @@ impl Form {
                 changed = true;
             }
             let down = selected.is_some_and(|row| row + 1 < rows.len());
-            let moved_down = ui.add_enabled(down, small(t!("ide-refactoring-table-down")));
+            let moved_down = small(ui, down, t!("ide-refactoring-table-down"));
             self.buttons.insert("tableDown", moved_down.rect);
             if moved_down.clicked()
                 && let Some(row) = selected

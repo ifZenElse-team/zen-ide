@@ -934,8 +934,8 @@ impl FindInFiles {
                     0.0,
                     TextFormat::simple(theme::regular(12.5), palette.text),
                 );
-                let button = egui::Button::new(job).corner_radius(6).stroke(Stroke::new(1.0, palette.button_border));
-                pressed = ui.add_enabled(any, button).clicked();
+                let button = egui::Button::new(job).corner_radius(6);
+                pressed = super::form::outlined(ui, any, button, palette.button_border).clicked();
             });
         });
         pressed

@@ -2135,14 +2135,9 @@ fn wip_operation_state(ui: &mut Ui, p: &IdePalette, list: &ConflictList, root: &
                     asks.push(Ask::Command("vcs.operation.continue", json!({})));
                 }
                 let label = egui::RichText::new(t!("vcs-rebase-abort")).font(theme::regular(13.0)).color(p.text);
-                let response = ui
-                    .add(
-                        egui::Button::new(label)
-                            .fill(Color32::TRANSPARENT)
-                            .stroke(Stroke::new(1.0, p.button_border))
-                            .corner_radius(6)
-                            .min_size(vec2(half, 30.0)),
-                    )
+                let abort =
+                    egui::Button::new(label).fill(Color32::TRANSPARENT).corner_radius(6).min_size(vec2(half, 30.0));
+                let response = super::form::outlined(ui, true, abort, p.button_border)
                     .on_hover_text(t!("vcs-operation-abort-help"));
                 if response.clicked() {
                     asks.push(Ask::Command("vcs.operation.abort", json!({})));
@@ -2180,14 +2175,15 @@ fn operation_banner(ui: &mut Ui, rect: Rect, p: &IdePalette, list: &ConflictList
             (true, true) => p.accent_text,
             (true, false) => p.text,
         };
-        let mut widget = egui::Button::new(egui::RichText::new(label).font(theme::regular(12.5)).color(text))
+        let widget = egui::Button::new(egui::RichText::new(label).font(theme::regular(12.5)).color(text))
             .fill(if primary && enabled { p.accent } else { Color32::TRANSPARENT })
             .corner_radius(6)
             .min_size(area.size());
-        if !(primary && enabled) {
-            widget = widget.stroke(Stroke::new(1.0, p.button_border));
+        if primary && enabled {
+            child.add_enabled(enabled, widget).clicked()
+        } else {
+            super::form::outlined(&mut child, enabled, widget, p.button_border).clicked()
         }
-        child.add_enabled(enabled, widget).clicked()
     };
     if list.operation.is_some() {
         if button(ui, t!("vcs-rebase-abort"), true, false) {
@@ -2475,20 +2471,13 @@ fn wip_commit_form(ui: &mut Ui, p: &IdePalette, view: &mut GitWorkspaceView, sta
         asks.push(Ask::CommitStaged { push: false });
     }
     ui.add_space(8.0);
-    let push = ui.add_enabled(
-        can_commit,
-        egui::Button::new(
-            egui::RichText::new(t!("vcs-workspace-commit-push")).font(theme::regular(13.0)).color(if can_commit {
-                p.text
-            } else {
-                p.text_secondary
-            }),
-        )
-        .fill(Color32::TRANSPARENT)
-        .stroke(Stroke::new(1.0, p.button_border))
-        .corner_radius(6)
-        .min_size(vec2(width, 30.0)),
-    );
+    let color = if can_commit { p.text } else { p.text_secondary };
+    let push =
+        egui::Button::new(egui::RichText::new(t!("vcs-workspace-commit-push")).font(theme::regular(13.0)).color(color))
+            .fill(Color32::TRANSPARENT)
+            .corner_radius(6)
+            .min_size(vec2(width, 30.0));
+    let push = super::form::outlined(ui, can_commit, push, p.button_border);
     if push.clicked() {
         asks.push(Ask::CommitStaged { push: true });
     }
@@ -2520,14 +2509,11 @@ fn wip_stash_form(ui: &mut Ui, p: &IdePalette, view: &mut GitWorkspaceView, stag
     let width = if fits { half } else { ui.available_width() };
     let button = |ui: &mut Ui, label: String, enabled: bool| {
         let color = if enabled { p.text } else { p.text_secondary };
-        ui.add_enabled(
-            enabled,
-            egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(color))
-                .min_size(vec2(width, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border)),
-        )
+        let button = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(color))
+            .min_size(vec2(width, 30.0))
+            .corner_radius(6)
+            .fill(Color32::TRANSPARENT);
+        super::form::outlined(ui, enabled, button, p.button_border)
     };
     let [all, staged_only] = labels;
     let mut buttons = |ui: &mut Ui| {
