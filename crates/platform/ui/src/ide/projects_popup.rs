@@ -12,7 +12,8 @@ use super::{IdePalette, IdeView, Side, git_branch, home_relative, in_development
 use crate::{accessibility, theme};
 
 pub(super) const WIDTH: f32 = 460.0;
-const LIST_HEIGHT: f32 = 420.0;
+const BOTTOM_GAP: f32 = 14.0;
+const MIN_LIST: f32 = 3.0 * 44.0;
 const FIELD: f32 = 30.0;
 const ITEM: f32 = 26.0;
 
@@ -119,6 +120,7 @@ pub(super) struct ProjectsPopup {
     filtered_for: Option<String>,
     selected: Option<Choice>,
     reveal: bool,
+    rewind: bool,
     height: Option<f32>,
     branches: HashMap<PathBuf, Option<String>>,
     drawn: Option<Rect>,
@@ -134,7 +136,7 @@ impl ProjectsPopup {
     }
 
     pub(super) fn show_empty(&mut self) {
-        *self = Self { open: true, ..Self::default() };
+        *self = Self { open: true, rewind: true, ..Self::default() };
     }
 
     pub(super) fn close(&mut self) {
@@ -347,91 +349,64 @@ impl ProjectsPopup {
                     if filtering {
                         clear = self.field(ui, p);
                     }
-                    let mut section = None;
-                    let mut index = 0;
-                    while index < rows.len() {
-                        match &rows[index] {
-                            Row::Action(choice) => {
-                                let response = action_row(ui, p, choice, self.selected.as_ref() == Some(choice));
-                                if response.hovered() && moving {
-                                    self.selected = Some(choice.clone());
-                                }
-                                let clicked = if *choice == Choice::Clone {
-                                    in_development(ui, &response, "", Side::Right)
-                                } else {
-                                    response.clicked()
-                                };
-                                if clicked {
-                                    chosen = Some(choice.clone());
-                                }
-                                index += 1;
-                            }
-                            Row::Heading(heading) => {
-                                section = Some(*heading);
-                                heading_row(ui, p, *heading);
-                                index += 1;
-                            }
-                            Row::Nothing => {
-                                let (rect, _) =
-                                    ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
-                                ui.painter().text(
-                                    rect.center(),
-                                    Align2::CENTER_CENTER,
-                                    t!("ide-projects-nothing"),
-                                    theme::regular(13.0),
-                                    p.text_secondary,
-                                );
-                                accessibility::label(ui, ui.scope_id().with("projects-nothing"), rect, || {
-                                    t!("ide-projects-nothing")
-                                });
-                                index += 1;
-                            }
-                            Row::Project { .. } => {
-                                let end = rows[index..]
-                                    .iter()
-                                    .position(|row| !matches!(row, Row::Project { .. }))
-                                    .map_or(rows.len(), |at| index + at);
-                                let group = &rows[index..end];
-                                let mut draw = |ui: &mut Ui| {
-                                    for row in group {
-                                        let Row::Project { index, found, .. } = row else { continue };
-                                        let project = &projects[*index];
-                                        let choice = Choice::Project(project.path.clone());
-                                        let selected = self.selected.as_ref() == Some(&choice);
-                                        let branch = self.branches.get(&project.path).cloned().flatten();
-                                        let response = project_row(
-                                            ui,
-                                            p,
-                                            &project.path,
-                                            branch.as_deref(),
-                                            found,
-                                            selected,
-                                            project.path == current,
-                                        );
-                                        if selected && self.reveal {
-                                            ui.scroll_to_rect(response.rect, None);
-                                        }
-                                        if response.hovered() && moving {
-                                            self.selected = Some(choice.clone());
-                                        }
-                                        if response.clicked() && project.path.is_dir() {
-                                            chosen = Some(choice);
-                                        }
-                                    }
-                                };
-                                if section == Some(Section::Recent) {
-                                    egui::ScrollArea::vertical()
-                                        .id_salt("projects-popup-recent")
-                                        .max_height(LIST_HEIGHT)
-                                        .auto_shrink([false, true])
-                                        .show(ui, draw);
-                                } else {
-                                    draw(ui);
-                                }
-                                index = end;
-                            }
+                    let fixed = rows.iter().take_while(|row| matches!(row, Row::Action(_))).count();
+                    for row in &rows[..fixed] {
+                        let Row::Action(choice) = row else { continue };
+                        let response = action_row(ui, p, choice, self.selected.as_ref() == Some(choice));
+                        if response.hovered() && moving {
+                            self.selected = Some(choice.clone());
+                        }
+                        let clicked = if *choice == Choice::Clone {
+                            in_development(ui, &response, "", Side::Right)
+                        } else {
+                            response.clicked()
+                        };
+                        if clicked {
+                            chosen = Some(choice.clone());
                         }
                     }
+                    let room = (ui.ctx().content_rect().bottom() - ui.cursor().top() - BOTTOM_GAP).max(MIN_LIST);
+                    let mut list = egui::ScrollArea::vertical()
+                        .id_salt("projects-popup-list")
+                        .max_height(room)
+                        .min_scrolled_height(room)
+                        .auto_shrink([false, true]);
+                    if std::mem::take(&mut self.rewind) {
+                        list = list.vertical_scroll_offset(0.0);
+                    }
+                    list.show(ui, |ui| {
+                        for row in &rows[fixed..] {
+                            match row {
+                                Row::Action(_) => {}
+                                Row::Heading(heading) => heading_row(ui, p, *heading),
+                                Row::Nothing => nothing_row(ui, p),
+                                Row::Project { index, found, .. } => {
+                                    let project = &projects[*index];
+                                    let choice = Choice::Project(project.path.clone());
+                                    let selected = self.selected.as_ref() == Some(&choice);
+                                    let branch = self.branches.get(&project.path).cloned().flatten();
+                                    let response = project_row(
+                                        ui,
+                                        p,
+                                        &project.path,
+                                        branch.as_deref(),
+                                        found,
+                                        selected,
+                                        project.path == current,
+                                    );
+                                    if selected && self.reveal {
+                                        ui.scroll_to_rect(response.rect, None);
+                                    }
+                                    if response.hovered() && moving {
+                                        self.selected = Some(choice.clone());
+                                    }
+                                    if response.clicked() && project.path.is_dir() {
+                                        chosen = Some(choice);
+                                    }
+                                }
+                            }
+                        }
+                    });
                     let used = ui.cursor().top() - top;
                     match self.height {
                         Some(height) if filtering && used < height => ui.add_space(height - used),
@@ -520,6 +495,18 @@ fn action_row(ui: &mut Ui, p: &IdePalette, choice: &Choice, selected: bool) -> e
         p.text,
     );
     response
+}
+
+fn nothing_row(ui: &mut Ui, p: &IdePalette) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        t!("ide-projects-nothing"),
+        theme::regular(13.0),
+        p.text_secondary,
+    );
+    accessibility::label(ui, ui.scope_id().with("projects-nothing"), rect, || t!("ide-projects-nothing"));
 }
 
 fn heading_row(ui: &mut Ui, p: &IdePalette, section: Section) {

@@ -74,7 +74,10 @@ put it elsewhere, and the other tabs slide aside (agents use `project.tab.move`)
 kept after a restart: the projects open again in the order you last used them. To give each project
 a window of its own, choose **A new window** in Settings → Appearance & Behavior. The project widget in the toolbar
 (its name) switches between open projects and opens recent ones; each project shows its folder and
-its Git branch.
+its Git branch. **Open…** and **Clone Repository…** stay at the top of the popup; below them the
+open projects and then **Recent Projects** scroll as one list, as tall as the window allows, so
+every project can be reached with the wheel or with **↑** and **↓**, which bring the selected
+project into view.
 
 To find a project in a long list, just start typing while that popup is open: a search field
 appears at the top with what you typed and only the matching projects stay, the best match first

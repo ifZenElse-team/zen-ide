@@ -4154,6 +4154,9 @@ mod several_tests;
 mod steady_buttons_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
+mod projects_popup_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     mod usages_tests;
 
