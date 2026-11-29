@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 eframe.workspace = true
 zen-core.workspace = true
+zen-env.workspace = true
 zen-i18n.workspace = true
 zen-toolbox.workspace = true
 zen-ui.workspace = true

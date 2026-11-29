@@ -196,3 +196,10 @@ fn on_windows_a_tilde_takes_either_separator() {
     assert_eq!(expand_home_in("~/Projects", Some(home)), home.join("Projects"));
     assert_eq!(with_tilde_in(&home.join("Projects"), Some(home)), r"~\Projects");
 }
+
+#[test]
+fn a_program_that_never_serves_as_the_session_helper_starts_the_shell_itself() {
+    let command = in_own_session(Path::new("/bin/zsh"));
+    assert_eq!(command.get_program(), "/bin/zsh");
+    assert!(command.get_envs().all(|(name, _)| name != SESSION_HELPER));
+}

@@ -7,8 +7,10 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 mod home;
+mod session;
 
 pub use home::{expand_home, expand_home_in, home_dir, home_dir_from, with_tilde, with_tilde_in};
+pub use session::{SESSION_HELPER, in_own_session, session_helper_main};
 
 pub const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -131,7 +133,7 @@ pub fn command_args(nonce: &str) -> Vec<String> {
 
 pub fn read(shell: &Path, home: &Path, timeout: Duration) -> Result<Environment, String> {
     let nonce = nonce()?;
-    let mut child = std::process::Command::new(shell)
+    let mut child = in_own_session(shell)
         .args(command_args(&nonce))
         .current_dir(home)
         .env("HOME", home)

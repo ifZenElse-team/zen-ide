@@ -9384,6 +9384,7 @@ dependencies = [
  "tempfile",
  "zen-automation",
  "zen-core",
+ "zen-env",
  "zen-i18n",
  "zen-toolbox",
  "zen-workbench",
@@ -9528,6 +9529,7 @@ version = "0.0.0"
 dependencies = [
  "getrandom 0.3.4",
  "log",
+ "rustix 1.1.6",
  "tempfile",
 ]
 
@@ -10119,6 +10121,7 @@ dependencies = [
  "serde_json",
  "winit",
  "zen-core",
+ "zen-env",
  "zen-i18n",
  "zen-toolbox",
  "zen-ui",
@@ -10205,6 +10208,7 @@ dependencies = [
  "tar",
  "tempfile",
  "ureq",
+ "zen-env",
  "zen-net",
 ]
 

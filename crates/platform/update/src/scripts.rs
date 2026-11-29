@@ -296,7 +296,7 @@ pub fn add_completions_to_profiles(home: &Path) -> io::Result<Vec<PathBuf>> {
 pub fn login_shell_path(shell: &Path, home: &Path) -> Option<OsString> {
     const OPEN: &str = "<zen-path>";
     const CLOSE: &str = "</zen-path>";
-    let mut child = std::process::Command::new(shell)
+    let mut child = zen_env::in_own_session(shell)
         .args(["-i", "-l", "-c", &format!("printf '\\n{OPEN}%s{CLOSE}\\n' \"$PATH\"")])
         .env("HOME", home)
         .env_remove("ZDOTDIR")

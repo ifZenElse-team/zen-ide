@@ -342,6 +342,7 @@ ADR-0179 as it stood then; the gate refuses two records under one number.
 | [0302](adr/0302-the-website-as-the-front-door.md) | The website is the public front door: one purpose, one stylesheet, no mascot | Accepted (the owner, 2026-11-29) |
 | [0303](adr/0303-the-website-has-its-own-publishing-path.md) | The website has its own publishing path, with one approval | Accepted (the owner, 2026-11-29) |
 | [0304](adr/0304-a-native-windows-build-and-installer-of-zen-toolbox.md) | A native Windows build of Zen Toolbox, and a per-user installer as a preview | Accepted (the owner, 2026-11-29) |
+| [0305](adr/0305-the-login-shell-is-read-in-a-session-of-its-own.md) | The login shell is read in a session of its own | Proposed |
 
 ## Open questions
 

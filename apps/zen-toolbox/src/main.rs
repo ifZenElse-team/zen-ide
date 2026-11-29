@@ -226,6 +226,9 @@ fn option(args: &[String], name: &str) -> Option<String> {
 }
 
 fn main() -> eframe::Result {
+    if let Some(code) = zen_env::session_helper_main(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
+        std::process::exit(code);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let demo = args.iter().any(|arg| arg == "--demo");
     let in_tray = args.iter().any(|arg| arg == zen_toolbox::login::TRAY_ARGUMENT);
