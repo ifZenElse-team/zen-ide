@@ -349,6 +349,27 @@ mod tests {
     }
 
     #[test]
+    fn the_install_panes_share_one_structure_and_name_no_ide() {
+        let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("../deploy/releases/site");
+        let html = std::fs::read_to_string(site.join("index.html")).unwrap();
+        let install = html.split("id=\"install\"").nth(1).and_then(|rest| rest.split("id=\"source\"").next()).unwrap();
+        for (_, name, _) in crate::release::IDES {
+            assert!(
+                !install.contains(name),
+                "the install block lists every IDE from the release list, never one by name: {name}"
+            );
+        }
+        let panes: Vec<Vec<&str>> = install
+            .split("<section class=\"pane\"")
+            .skip(1)
+            .map(|pane| pane.split("data-block=\"").skip(1).filter_map(|rest| rest.split('"').next()).collect())
+            .collect();
+        assert_eq!(panes.len(), 3, "macOS, Linux and Windows");
+        assert!(panes[0].len() >= 5, "{:?}", panes[0]);
+        assert!(panes.iter().all(|pane| pane == &panes[0]), "the panes keep one sequence of blocks: {panes:?}");
+    }
+
+    #[test]
     fn a_chapter_uses_the_shared_stylesheet_and_links_its_neighbours() {
         let pages = [sample("one", "One"), sample("two", "Two"), sample("three", "Three")];
         let html = layout(&pages, Some(1), "<h1>Two</h1>");

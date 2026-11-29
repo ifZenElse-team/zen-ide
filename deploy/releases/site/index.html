@@ -152,8 +152,8 @@
         <div class="panes stacked" id="panes">
           <section class="pane" id="install-macos" aria-labelledby="pane-macos-title">
             <h3 id="pane-macos-title">macOS</h3>
-            <p class="req">Macs with Apple silicon.</p>
-            <div class="cmd">
+            <p class="req" data-block="requirements">Macs with Apple silicon.</p>
+            <div class="cmd" data-block="toolbox">
               <code id="cmd-macos"><span class="prompt" aria-hidden="true">$ </span>curl -fsSL https://ide.ifzenelse.space/install.sh | sh</code>
               <button type="button" class="button copy" data-command="cmd-macos" data-status="status-macos">
                 <span class="idle">Copy</span>
@@ -161,24 +161,25 @@
               </button>
             </div>
             <p class="copy-status" id="status-macos" role="status" aria-live="polite"></p>
-            <p class="then">The script checks the signature of the release list and the hash of the archive, installs the newest Zen Toolbox into Applications and opens it. It lives in the menu bar.</p>
-            <div class="alt">
-              <p>Or download the disk image. The app is not notarised yet, so macOS blocks its first launch: right-click <kbd>Zen Toolbox</kbd> in Applications and choose <kbd>Open</kbd>.</p>
-              <div class="downloads">
-                <a class="button quiet" id="dl-macos" href="/changelog.html#toolbox" aria-disabled="true">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>Zen Toolbox .dmg</span>
-                </a>
-              </div>
-              <p class="meta" id="meta-macos" aria-live="polite"></p>
-              <noscript><p>Finding the newest disk image needs JavaScript; the command above works without it.</p></noscript>
+            <ol data-block="steps">
+              <li>Paste the command into Terminal and press Return.</li>
+              <li>It checks the signature of the release list and the hash of the archive, installs Zen Toolbox into Applications and opens it in the menu bar.</li>
+              <li>In Zen Toolbox, choose an IDE under Available and click Install.</li>
+            </ol>
+            <p class="first-launch" data-block="first-launch">The apps are not notarised yet, so macOS blocks the first launch of a downloaded app: right-click it in Applications and choose <kbd>Open</kbd>. What the command installs is not blocked.</p>
+            <p class="meta" data-block="toolbox-files" id="meta-macos"></p>
+            <div class="alt" data-block="direct">
+              <h4 class="label">Or download an IDE without Zen Toolbox</h4>
+              <p>An IDE downloaded this way does not update itself: download the next version the same way, or install the IDE from Zen Toolbox.</p>
+              <ul class="direct" id="direct-macos"></ul>
+              <noscript><p>The list of downloads is read from the release list and needs JavaScript; every release is in the <a href="/changelog.html">changelog</a>.</p></noscript>
             </div>
           </section>
 
           <section class="pane" id="install-linux" aria-labelledby="pane-linux-title">
             <h3 id="pane-linux-title">Linux</h3>
-            <p class="req">x64, Ubuntu 22.04 or later (glibc 2.35). A preview.</p>
-            <div class="cmd">
+            <p class="req" data-block="requirements">x64, Ubuntu 22.04 or later (glibc 2.35). A preview.</p>
+            <div class="cmd" data-block="toolbox">
               <code id="cmd-linux"><span class="prompt" aria-hidden="true">$ </span>curl -fsSL https://ide.ifzenelse.space/install.sh | sh</code>
               <button type="button" class="button copy" data-command="cmd-linux" data-status="status-linux">
                 <span class="idle">Copy</span>
@@ -186,44 +187,44 @@
               </button>
             </div>
             <p class="copy-status" id="status-linux" role="status" aria-live="polite"></p>
-            <p class="then">The same script installs Zen Toolbox for your user, without sudo, in <code>~/.local/share/zen-toolbox</code>, adds it to the applications menu and starts it. It sits in the tray, or opens as a window where there is none.</p>
-            <div class="alt">
-              <p>Or install a package for every user, and later versions the same way: <code>sudo apt install ./zen-toolbox_&lt;version&gt;_amd64.deb</code></p>
-              <div class="downloads">
-                <a class="button quiet" id="dl-linux-toolbox" href="/changelog.html#toolbox" aria-disabled="true">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>Zen Toolbox .deb</span>
-                </a>
-                <a class="button quiet" id="dl-linux-gogarden" href="/changelog.html#gogarden" aria-disabled="true">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>GoGarden .deb</span>
-                </a>
-              </div>
-              <p class="meta" id="meta-linux" aria-live="polite"></p>
-              <noscript><p>Finding the newest packages needs JavaScript; the command above works without it.</p></noscript>
+            <ol data-block="steps">
+              <li>Paste the command into a terminal and press Return.</li>
+              <li>It checks the signature of the release list and the hash of the archive, installs Zen Toolbox for your user without sudo, adds it to the applications menu and starts it in the tray.</li>
+              <li>In Zen Toolbox, choose an IDE under Available and click Install.</li>
+            </ol>
+            <p class="first-launch" data-block="first-launch">Linux asks nothing on the first launch. A Debian package installs for every user: <code>sudo apt install ./&lt;file&gt;.deb</code>, and a newer one the same way.</p>
+            <p class="meta" data-block="toolbox-files" id="meta-linux"></p>
+            <div class="alt" data-block="direct">
+              <h4 class="label">Or download an IDE without Zen Toolbox</h4>
+              <p>An IDE downloaded this way does not update itself: download the next version the same way, or install the IDE from Zen Toolbox.</p>
+              <ul class="direct" id="direct-linux"></ul>
+              <noscript><p>The list of downloads is read from the release list and needs JavaScript; every release is in the <a href="/changelog.html">changelog</a>.</p></noscript>
             </div>
           </section>
 
           <section class="pane" id="install-windows" aria-labelledby="pane-windows-title">
             <h3 id="pane-windows-title">Windows</h3>
-            <p class="req">Windows 10 and 11, x64. A preview.</p>
-            <div class="downloads start">
+            <p class="req" data-block="requirements">Windows 10 and 11, x64. A preview.</p>
+            <div class="downloads start" data-block="toolbox">
               <a class="button" id="dl-windows-toolbox" href="/changelog.html#toolbox" aria-disabled="true">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span>Zen Toolbox for Windows</span>
-              </a>
-              <a class="button quiet" id="dl-windows-gogarden" href="/changelog.html#gogarden" aria-disabled="true">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span>GoGarden for Windows</span>
+                <span>Download Zen Toolbox</span>
               </a>
             </div>
-            <p class="meta" id="meta-windows" aria-live="polite"></p>
-            <noscript><p>Finding the newest Windows build needs JavaScript. Every release is listed in the <a href="/changelog.html">changelog</a>.</p></noscript>
-            <ol>
+            <noscript><p>Finding the newest download needs JavaScript; every release is in the <a href="/changelog.html">changelog</a>.</p></noscript>
+            <ol data-block="steps">
               <li>Unzip the archive anywhere.</li>
-              <li>Run <code>bin\toolbox.exe</code> (or <code>bin\gogarden.exe</code>).</li>
-              <li>The builds are not signed yet, so SmartScreen may warn on the first run: choose <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.</li>
+              <li>Run <code>bin\toolbox.exe</code> to start Zen Toolbox.</li>
+              <li>In Zen Toolbox, choose an IDE under Available and click Install.</li>
             </ol>
+            <p class="first-launch" data-block="first-launch">The builds are not signed yet, so SmartScreen may warn on the first launch: choose <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.</p>
+            <p class="meta" data-block="toolbox-files" id="meta-windows"></p>
+            <div class="alt" data-block="direct">
+              <h4 class="label">Or download an IDE without Zen Toolbox</h4>
+              <p>An IDE downloaded this way does not update itself: download the next version the same way, or install the IDE from Zen Toolbox.</p>
+              <ul class="direct" id="direct-windows"></ul>
+              <noscript><p>The list of downloads is read from the release list and needs JavaScript; every release is in the <a href="/changelog.html">changelog</a>.</p></noscript>
+            </div>
           </section>
         </div>
       </div>
@@ -377,28 +378,90 @@
         if (ide.date) latest.title = "Released on " + longDate(ide.date);
       }
 
-      var mac = artifact(manifest, "toolbox", "macos-aarch64", function (v) { return "Zen-Toolbox-" + v + "-macos-aarch64.dmg"; });
-      document.getElementById("meta-macos").textContent = mac ? "Zen Toolbox " + mac.version + ", Apple silicon." : "The disk image is not available yet.";
-      if (mac) enable("dl-macos", mac.href, mac.file, "Download Zen Toolbox " + mac.version + " (.dmg)");
+      var toolboxFiles = {
+        "macos-aarch64": { id: "meta-macos", file: function (v) { return "Zen-Toolbox-" + v + "-macos-aarch64.dmg"; }, label: "the disk image (.dmg)" },
+        "linux-x86_64": { id: "meta-linux", file: function (v) { return "zen-toolbox_" + v + "_amd64.deb"; }, label: "the Debian package (.deb)" },
+        "windows-x86_64": { id: "meta-windows", file: function (v) { return "Zen-Toolbox-" + v + "-windows-x86_64.zip"; }, label: "the zip archive" }
+      };
+      Object.keys(toolboxFiles).forEach(function (platform) {
+        var spec = toolboxFiles[platform];
+        var meta = document.getElementById(spec.id);
+        var found = artifact(manifest, "toolbox", platform, spec.file);
+        meta.textContent = "";
+        if (!found) { meta.textContent = "Zen Toolbox is not released for this system yet."; return; }
+        if (platform === "windows-x86_64") {
+          meta.textContent = "Zen Toolbox " + found.version + ", a zip archive for x64.";
+          enable("dl-windows-toolbox", found.href, found.file, "Download Zen Toolbox " + found.version);
+          enable("hero-windows", found.href, found.file, "Download Zen Toolbox " + found.version);
+          return;
+        }
+        meta.appendChild(document.createTextNode("Zen Toolbox " + found.version + ". Download " + spec.label + ": "));
+        var link = document.createElement("a");
+        link.href = found.href;
+        link.setAttribute("download", found.file);
+        link.textContent = found.file;
+        meta.appendChild(link);
+      });
 
-      var debToolbox = artifact(manifest, "toolbox", "linux-x86_64", function (v) { return "zen-toolbox_" + v + "_amd64.deb"; });
-      var debGarden = artifact(manifest, "gogarden", "linux-x86_64", function (v) { return "gogarden_" + v + "_amd64.deb"; });
-      if (debToolbox) enable("dl-linux-toolbox", debToolbox.href, debToolbox.file, "Zen Toolbox " + debToolbox.version + " (.deb)");
-      if (debGarden) enable("dl-linux-gogarden", debGarden.href, debGarden.file, "GoGarden " + debGarden.version + " (.deb)");
-      document.getElementById("meta-linux").textContent = debToolbox || debGarden ? "Debian packages for x64." : "No Linux package yet.";
-
-      var winToolbox = artifact(manifest, "toolbox", "windows-x86_64", function (v) { return "Zen-Toolbox-" + v + "-windows-x86_64.zip"; });
-      var winGarden = artifact(manifest, "gogarden", "windows-x86_64", function (v) { return "GoGarden-" + v + "-windows-x86_64.zip"; });
-      if (winToolbox) {
-        enable("dl-windows-toolbox", winToolbox.href, winToolbox.file, "Zen Toolbox " + winToolbox.version + " for Windows");
-        enable("hero-windows", winToolbox.href, winToolbox.file, "Download Zen Toolbox " + winToolbox.version);
-      }
-      if (winGarden) enable("dl-windows-gogarden", winGarden.href, winGarden.file, "GoGarden " + winGarden.version + " for Windows");
-      document.getElementById("meta-windows").textContent = winToolbox || winGarden ? "Zip archives for x64." : "No Windows build yet.";
+      var files = {
+        "macos-aarch64": function (p, v, url) { return [{ label: ".app in .tar.gz", href: "/releases/" + url, file: url.split("/").pop() }]; },
+        "linux-x86_64": function (p, v, url) {
+          var deb = p.id + "_" + v + "_amd64.deb";
+          return [
+            { label: ".deb", href: ARTIFACTS + p.id + "/" + encodeURIComponent(v) + "/" + deb, file: deb },
+            { label: ".tar.gz", href: "/releases/" + url, file: url.split("/").pop() }
+          ];
+        },
+        "windows-x86_64": function (p, v) {
+          var zip = String(p.name || p.id).replace(/\s+/g, "") + "-" + v + "-windows-x86_64.zip";
+          return [{ label: ".zip", href: ARTIFACTS + p.id + "/" + encodeURIComponent(v) + "/" + zip, file: zip }];
+        }
+      };
+      var lists = { "macos-aarch64": "direct-macos", "linux-x86_64": "direct-linux", "windows-x86_64": "direct-windows" };
+      Object.keys(lists).forEach(function (platform) {
+        var list = document.getElementById(lists[platform]);
+        list.textContent = "";
+        (manifest.products || []).forEach(function (p) {
+          if (p.id === "toolbox" || !/^[a-z]+$/.test(p.id)) return;
+          var found = newest(manifest, p.id, platform);
+          if (!found) return;
+          var release = (p.releases || []).filter(function (r) { return r.version === found.version; })[0];
+          var artifactFor = (release.artifacts || []).filter(function (a) { return a.platform === platform; })[0];
+          if (!artifactFor || !/^artifacts\/[A-Za-z0-9._\/-]+$/.test(artifactFor.url)) return;
+          var item = document.createElement("li");
+          var icon = document.createElement("img");
+          icon.src = "/icons/products/" + p.id + ".svg";
+          icon.alt = "";
+          icon.width = 24;
+          icon.height = 24;
+          item.appendChild(icon);
+          var name = document.createElement("span");
+          name.className = "name";
+          name.textContent = String(p.name || p.id) + " " + found.version;
+          item.appendChild(name);
+          var links = document.createElement("span");
+          links.className = "files";
+          files[platform](p, found.version, artifactFor.url).forEach(function (f) {
+            var link = document.createElement("a");
+            link.href = f.href;
+            link.setAttribute("download", f.file);
+            link.textContent = f.label;
+            link.title = f.file;
+            links.appendChild(link);
+          });
+          item.appendChild(links);
+          list.appendChild(item);
+        });
+        if (!list.children.length) {
+          var none = document.createElement("li");
+          none.textContent = "No IDE is released for this system yet.";
+          list.appendChild(none);
+        }
+      });
     })
     .catch(function () {
       ["meta-macos", "meta-linux", "meta-windows"].forEach(function (id) {
-        document.getElementById(id).textContent = "The list of releases cannot be loaded right now; the command above always installs the newest version.";
+        document.getElementById(id).textContent = "The list of releases cannot be loaded right now." + (id === "meta-windows" ? "" : " The command above always installs the newest version.");
       });
     });
 

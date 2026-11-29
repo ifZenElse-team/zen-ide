@@ -21,12 +21,13 @@ styles; the website is served with `Cache-Control: public, max-age=300`, so a ne
 visitors within five minutes of a release. The landing page's primary action is the install command
 `curl -fsSL https://ide.ifzenelse.space/install.sh | sh` (macOS on Apple silicon and Linux; the app is
 not notarised yet, so Gatekeeper blocks a downloaded `.dmg`), or on Windows the Zen Toolbox zip
-archive. Its script reads `/releases/manifest.json` and picks, for each download, the newest release
-on the `stable` channel with an artifact for that platform: the `.dmg` at
-`/releases/artifacts/toolbox/<version>/Zen-Toolbox-<version>-macos-aarch64.dmg`, the `.deb`
-packages (`zen-toolbox_<version>_amd64.deb`, `gogarden_<version>_amd64.deb`) and the Windows zip
-archives (`Zen-Toolbox-<version>-windows-x86_64.zip`, `GoGarden-<version>-windows-x86_64.zip`), all
-uploaded next to the artifacts. Without JavaScript the commands are shown for every system and the
+archive. Its script reads `/releases/manifest.json` and picks, for each download, the newest release on the
+`stable` channel with an artifact for that platform. The three install panes have one structure:
+Zen Toolbox first (the command; on Windows `Zen-Toolbox-<version>-windows-x86_64.zip`; Zen Toolbox's
+`.dmg` and `.deb` as files), then every IDE the manifest lists, for that system: the manifest's
+archive on macOS, `<id>_<version>_amd64.deb` and the archive on Linux,
+`<Name>-<version>-windows-x86_64.zip` on Windows, all uploaded next to the artifacts. No IDE is named
+in the HTML; a test in `xtask/src/site.rs` keeps it so. Without JavaScript the commands are shown for every system and the
 download buttons are hidden. Edit `site/` to change it; the next release brings it.
 
 ## Limits and integrity

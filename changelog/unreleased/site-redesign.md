@@ -10,6 +10,8 @@
   and next one. The pages use the system's fonts and load nothing from another host. The
   accent is the indigo of the Zen IDE mark, and a theme button in the navigation (System,
   Light, Dark) is kept in the browser.
+- The install panes for macOS, Linux and Windows have one structure: Zen Toolbox first, then every
+  released IDE for that system as a direct download, read from the release list.
 
 ### Removed
 

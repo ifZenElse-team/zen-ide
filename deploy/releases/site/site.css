@@ -726,7 +726,18 @@ html:not(.js) #releases { display: none; }
 
 html:not(.js) .copy,
 html:not(.js) .pane .downloads,
-html:not(.js) .pane .meta { display: none; }
+html:not(.js) .pane .meta,
+html:not(.js) .pane .direct { display: none; }
+.pane .cmd + .copy-status + ol, .pane .downloads + ol, .pane .downloads + noscript + ol { margin-top: 1.25rem; }
+.pane .first-launch { margin: 1rem 0 0; font-size: 0.9375rem; color: var(--text-2); max-width: var(--measure); }
+.pane .alt h4 { margin: 0; }
+.direct { display: grid; gap: 0.25rem; margin: 0.875rem 0 0; padding: 0; list-style: none; max-width: 36rem; }
+.direct li { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.25rem 0; box-shadow: inset 0 -1px 0 var(--line); }
+.direct li:last-child { box-shadow: none; }
+.direct img { width: 1.5rem; height: 1.5rem; flex: none; }
+.direct .name { flex: 1; min-width: 0; font-size: 0.9375rem; font-weight: 600; }
+.direct .files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 0.875rem; font-size: 0.875rem; }
+.direct .files a { padding: 0.375rem 0; font-weight: 500; }
 .downloads.start { justify-content: flex-start; }
 .section-head.flush { margin-bottom: 0; }
 .section-title { margin: 2.75rem 0 0; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; }
