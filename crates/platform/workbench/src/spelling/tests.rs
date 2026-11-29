@@ -33,7 +33,7 @@ impl Highlighter for Code {
                 }
                 at = end;
             } else {
-                at += 1;
+                at += text[at..].chars().next().map_or(1, char::len_utf8);
             }
         }
         spans
@@ -250,6 +250,108 @@ fn regions_without(text: &str, spans: &[Span], options: Options) -> Vec<Region> 
 fn character_ranges_become_byte_ranges() {
     let text = "é = naïve";
     assert_eq!(byte_ranges(text, &[(4, 9), (0, 1)]), [0..2, 5..11]);
+}
+
+const WIDE: &[&str] = &["заметка", "😀", "中文", "e\u{301}", "naïve—"];
+
+#[test]
+fn the_keyword_before_a_name_is_read_after_text_of_wide_characters() {
+    for before in WIDE {
+        let text = format!("{before} fn Hadnler() {{}}");
+        let at = |name: &str| text.find(name).unwrap();
+        assert!(declared_by_keyword(&text, at("Hadnler")..at("Hadnler") + 7), "fn declares Hadnler after {before}");
+        assert!(!declared_by_keyword(&text, at("fn")..at("fn") + 2), "{before} declares nothing");
+    }
+    let text = "приветfn Tset()";
+    let start = text.find("Tset").unwrap();
+    assert!(!declared_by_keyword(text, start..start + 4), "the keyword is the whole name before it");
+}
+
+#[test]
+fn names_after_wide_characters_are_found_where_they_are() {
+    let text = "package main\n\
+                заметка fn Hadnler() {}\n\
+                😀 let mesage = 1\n\
+                中文 var wrold = 2\n\
+                e\u{301} type Strng struct{}\n\
+                приветfn Tset()\n";
+    let mut editor = Editor::new("main.go", text);
+    let typos = editor.typos();
+    let chars: Vec<char> = text.chars().collect();
+    let found: Vec<(String, u64, u64)> = typos
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|typo| {
+            let (start, end) = (typo["start"].as_u64().unwrap() as usize, typo["end"].as_u64().unwrap() as usize);
+            let word = typo["word"].as_str().unwrap().to_owned();
+            assert_eq!(chars[start..end].iter().collect::<String>(), word, "{typo}");
+            assert_eq!(typo["context"], "code", "{typo}");
+            (word, typo["line"].as_u64().unwrap(), typo["column"].as_u64().unwrap())
+        })
+        .collect();
+    let expected = [("Hadnler", 2, 12), ("mesage", 3, 7), ("wrold", 4, 8), ("Strng", 5, 9)];
+    assert_eq!(found, expected.map(|(word, line, column)| (word.to_owned(), line, column)));
+}
+
+struct Failing;
+
+impl Highlighter for Failing {
+    fn handles(&self, _: &str) -> bool {
+        false
+    }
+
+    fn highlight(&self, _: &str) -> Vec<Span> {
+        panic!("the highlighter gave up")
+    }
+}
+
+fn job(path: &str, text: &str, highlighter: Option<Arc<dyn Highlighter>>) -> Job {
+    Job {
+        path: PathBuf::from(path),
+        key: Key {
+            version: 1,
+            declarations: None,
+            options: Options { code: true, literals: true, comments: true },
+            highlighter: highlighter_key(highlighter.as_ref()),
+            words: 0,
+        },
+        text: text.to_owned(),
+        highlighter,
+        spans: None,
+        prose: false,
+        declarations: None,
+        user: Vec::new(),
+        wake: None,
+    }
+}
+
+fn checked(spelling: &mut Spelling, path: &str) -> Vec<String> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        spelling.receive(Some(Duration::from_millis(50)));
+        if let Some((_, typos)) = spelling.files.get(Path::new(path)).and_then(|file| file.checked.as_ref()) {
+            return typos.iter().map(|typo| typo.word.clone()).collect();
+        }
+        assert!(spelling.worker.is_some(), "the checker's thread ended before {path} was checked");
+        assert!(Instant::now() < deadline, "{path} was not checked in time");
+    }
+}
+
+#[test]
+fn a_check_that_fails_is_reported_and_the_next_files_are_still_checked() {
+    crate::internal_errors::catch_panics();
+    let mut spelling = Spelling::default();
+    spelling.send(job("broken.go", "fn Hadnler() {}", Some(Arc::new(Failing))));
+    assert_eq!(checked(&mut spelling, "broken.go"), Vec::<String>::new(), "the failed file has no typos");
+    let kept = crate::internal_errors::InternalErrors::global().list();
+    let error = kept.iter().find(|error| error.message.contains("the highlighter gave up")).expect("reported");
+    assert!(error.message.contains("thread zen-spelling"), "{}", error.message);
+    spelling.send(job("main.go", "fn Hadnler() {}", None));
+    assert_eq!(checked(&mut spelling, "main.go"), ["Hadnler"]);
+    spelling.send(job("again.go", "fn Hadnler() {}", Some(Arc::new(Failing))));
+    spelling.send(job("next.go", "let mesage = 1", None));
+    assert_eq!(checked(&mut spelling, "next.go"), ["mesage"], "a failure in a batch spares the rest of it");
 }
 
 #[test]

@@ -172,6 +172,26 @@ fn words_outside_ascii_and_apostrophes_are_handled() {
 }
 
 #[test]
+fn a_stem_that_ends_in_a_wide_character_is_never_cut_inside_it() {
+    let english = english();
+    for word in ["abc\u{2082}s", "abc\u{2082}ing", "abc\u{2082}ness", "abc\u{2082}ed"] {
+        assert!(!english.knows(word), "{word}");
+    }
+    let text = "see the abc\u{2082}s here";
+    let found = typos(english, text, &[Region { range: 0..text.len(), context: Context::Text }]);
+    let shown: Vec<&str> = found.iter().map(|typo| &text[typo.range.clone()]).collect();
+    assert_eq!(shown, ["abc\u{2082}s"]);
+}
+
+#[test]
+fn a_bundled_word_that_shares_part_of_a_character_is_refused() {
+    use std::io::Write;
+    let mut encoder = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all("\0\u{e9}\n\u{1}x\n".as_bytes()).unwrap();
+    assert!(decode(&encoder.finish().unwrap()).is_err());
+}
+
+#[test]
 fn typos_carry_their_place_and_context() {
     let text = "let parseUrlHadnler = \"recieve\"; // seperate";
     let regions = [
