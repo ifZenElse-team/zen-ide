@@ -1,4 +1,4 @@
-use egui::{Align2, Color32, Key, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
+use egui::{Align2, Color32, Key, Rect, Sense, Ui, Vec2, pos2, vec2};
 use serde_json::json;
 use zen_core::{Registry, Session};
 use zen_i18n::t;
@@ -636,22 +636,8 @@ pub(super) fn secondary_button_sized(ui: &mut Ui, p: &IdePalette, label: &str, w
     let button = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(p.text))
         .min_size(vec2(width, 30.0))
         .corner_radius(6)
-        .fill(Color32::TRANSPARENT)
-        .stroke(Stroke::new(1.0, p.button_border));
-    add_outlined(ui, button)
-}
-
-fn add_outlined(ui: &mut Ui, button: egui::Button<'_>) -> egui::Response {
-    let widgets = ui.visuals().widgets.clone();
-    let states = &mut ui.visuals_mut().widgets;
-    for state in
-        [&mut states.noninteractive, &mut states.inactive, &mut states.hovered, &mut states.active, &mut states.open]
-    {
-        state.bg_stroke = Stroke::NONE;
-    }
-    let response = ui.add(button);
-    ui.visuals_mut().widgets = widgets;
-    response
+        .fill(Color32::TRANSPARENT);
+    super::form::outlined(ui, true, button, p.button_border)
 }
 
 pub(super) fn format_date(seconds: i64) -> String {

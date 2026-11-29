@@ -1,4 +1,4 @@
-use egui::{Align, Layout, RichText, Role, Stroke, Ui, vec2};
+use egui::{Align, Color32, Layout, RichText, Role, Stroke, Ui, vec2};
 
 use super::IdePalette;
 use crate::{accessibility, theme};
@@ -29,6 +29,19 @@ pub(super) fn framed<R>(ui: &mut Ui, p: &IdePalette, add: impl FnOnce(&mut Ui) -
         add(ui)
     })
     .inner
+}
+
+pub(super) fn outlined(ui: &mut Ui, enabled: bool, button: egui::Button<'_>, border: Color32) -> egui::Response {
+    let widgets = ui.visuals().widgets.clone();
+    let states = &mut ui.visuals_mut().widgets;
+    for state in
+        [&mut states.noninteractive, &mut states.inactive, &mut states.hovered, &mut states.active, &mut states.open]
+    {
+        state.bg_stroke = Stroke::NONE;
+    }
+    let response = ui.add_enabled(enabled, button.stroke(Stroke::new(1.0, border)));
+    ui.visuals_mut().widgets = widgets;
+    response
 }
 
 pub(super) fn check(ui: &mut Ui, p: &IdePalette, value: &mut bool, name: &str) -> egui::Response {
