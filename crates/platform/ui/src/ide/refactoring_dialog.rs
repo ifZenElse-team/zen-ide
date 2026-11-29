@@ -585,22 +585,21 @@ impl Form {
         primary: bool,
         enabled: bool,
     ) -> bool {
-        let response = ui.add_enabled(enabled, styled(p, text, primary, enabled));
+        let response = if primary {
+            ui.add_enabled(enabled, styled(p, text, enabled))
+        } else {
+            ui.add_enabled_ui(enabled, |ui| super::vcs::secondary_button(ui, p, &text)).inner
+        };
         self.buttons.insert(key, response.rect);
         response.clicked()
     }
 }
 
-fn styled(p: &IdePalette, text: String, primary: bool, enabled: bool) -> egui::Button<'static> {
-    let color = if primary { p.accent_text } else { p.text };
-    let button = egui::Button::new(egui::RichText::new(text).font(theme::regular(13.0)).color(color))
+fn styled(p: &IdePalette, text: String, enabled: bool) -> egui::Button<'static> {
+    egui::Button::new(egui::RichText::new(text).font(theme::regular(13.0)).color(p.accent_text))
         .min_size(vec2(84.0, 30.0))
-        .corner_radius(6);
-    if primary {
-        button.fill(if enabled { p.accent } else { p.accent.gamma_multiply(0.4) })
-    } else {
-        button.fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, p.button_border))
-    }
+        .corner_radius(6)
+        .fill(if enabled { p.accent } else { p.accent.gamma_multiply(0.4) })
 }
 
 fn conflicts(ui: &Ui, p: &IdePalette, form: &mut Form, plan: &Plan) -> Option<Choice> {

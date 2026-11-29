@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use egui::{Align2, Color32, Event, Key, Rect, Sense, Stroke, Ui, pos2, vec2};
+use egui::{Align2, Event, Key, Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
 use zen_core::{Registry, Session};
 use zen_i18n::t;
@@ -343,15 +343,11 @@ fn list_popup(
     choice
 }
 
-fn button(palette: &IdePalette, text: String, primary: bool) -> egui::Button<'static> {
-    let color = if primary { palette.accent_text } else { palette.text };
-    let button = egui::Button::new(egui::RichText::new(text).font(theme::regular(13.0)).color(color))
-        .min_size(vec2(84.0, 30.0))
-        .corner_radius(6);
+fn button(ui: &mut Ui, palette: &IdePalette, text: String, primary: bool) -> egui::Response {
     if primary {
-        button.fill(palette.accent)
+        super::vcs::primary_button(ui, palette, &text)
     } else {
-        button.fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, palette.button_border))
+        super::vcs::secondary_button(ui, palette, &text)
     }
 }
 
@@ -372,10 +368,10 @@ fn clear_dialog(ui: &mut Ui, palette: &IdePalette, name: &str) -> Option<Option<
             ui.add_space(20.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                if ui.add(button(palette, t!("ide-scratch-clear"), true)).clicked() {
+                if button(ui, palette, t!("ide-scratch-clear"), true).clicked() {
                     choice = Some(Some(true));
                 }
-                if ui.add(button(palette, t!("ide-scratch-keep"), false)).clicked() {
+                if button(ui, palette, t!("ide-scratch-keep"), false).clicked() {
                     choice = Some(Some(false));
                 }
             });
@@ -428,10 +424,10 @@ fn move_dialog(ui: &mut Ui, palette: &IdePalette, dialog: &mut MoveDialog) -> Op
             ui.add_space(20.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                if ui.add(button(palette, t!("ide-scratch-move-ok"), true)).clicked() {
+                if button(ui, palette, t!("ide-scratch-move-ok"), true).clicked() {
                     choice = Some(true);
                 }
-                if ui.add(button(palette, t!("settings-cancel"), false)).clicked() {
+                if button(ui, palette, t!("settings-cancel"), false).clicked() {
                     choice = Some(false);
                 }
             });
