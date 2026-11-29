@@ -99,6 +99,8 @@ jobs:
         env:
           VERSION: ${{ steps.build.outputs.version }}
         run: |
+          Write-Output 'Windows Server refuses installs by users who are not administrators (DisableMSI 1); desktop Windows allows them, so the runner is set as desktop Windows is.'
+          reg add 'HKLM\SOFTWARE\Policies\Microsoft\Windows\Installer' /v DisableMSI /t REG_DWORD /d 0 /f | Out-Null
           $shared = 'C:\Users\Public\zen-toolbox-check'
           New-Item -ItemType Directory -Force $shared | Out-Null
           Copy-Item "$env:RUNNER_TEMP\installer\Zen-Toolbox-$env:VERSION-windows-x86_64.msi" "$shared\installer.msi"
