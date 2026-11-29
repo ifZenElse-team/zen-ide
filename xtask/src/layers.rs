@@ -358,9 +358,68 @@ fn relative_dir(root: &Path, manifest: &Path) -> String {
     text
 }
 
+pub(crate) const PRODUCT_VERSION_SOURCES: &[&str] = &["crates/platform/", "crates/lang/"];
+
+pub(crate) const OWN_VERSIONS: &[&str] = &["crates/platform/db/reference-driver/"];
+
+const BUILD_VERSIONS: &[&str] = &["CARGO_PKG_VERSION", "ZEN_BUILD_VERSION"];
+
+pub(crate) fn version_uses(root: &Path) -> Result<Vec<Violation>, String> {
+    let mut violations = Vec::new();
+    for source in PRODUCT_VERSION_SOURCES {
+        let mut files = Vec::new();
+        rust_files(&root.join(source), &mut files)?;
+        files.sort();
+        for file in files {
+            let relative = relative_path(root, &file);
+            if OWN_VERSIONS.iter().any(|allowed| relative.starts_with(allowed)) {
+                continue;
+            }
+            let text = std::fs::read_to_string(&file).map_err(|error| format!("{relative}: {error}"))?;
+            violations.extend(version_uses_in(&relative, &text));
+        }
+    }
+    Ok(violations)
+}
+
+fn version_uses_in(path: &str, text: &str) -> Vec<Violation> {
+    text.lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let name = BUILD_VERSIONS.iter().find(|name| line.contains(*name))?;
+            Some(Violation(format!(
+                "{path}:{}: `{name}` in a platform crate or a language module; the product's version comes from \
+                 the application through `zen_net::product()` (docs/building.md, Where the version comes from)",
+                index + 1
+            )))
+        })
+        .collect()
+}
+
+fn rust_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+    let entries = std::fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    for entry in entries {
+        let path = entry.map_err(|error| error.to_string())?.path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|name| name != "target") {
+                rust_files(&path, files)?;
+            }
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            files.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn relative_path(root: &Path, path: &Path) -> String {
+    let relative = path.strip_prefix(root).unwrap_or(path);
+    relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
+}
+
 pub(crate) fn run() -> Result<(), String> {
     let crates = load_workspace()?;
-    let violations = check(REGISTRY, &crates);
+    let mut violations = check(REGISTRY, &crates);
+    violations.extend(version_uses(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."))?);
     if violations.is_empty() {
         println!("layers: ok ({} crates checked)", crates.len());
         Ok(())
@@ -448,6 +507,44 @@ mod tests {
             krate("xtask", &[("serde_json", DepKind::Normal)]),
         ]);
         assert!(found.is_empty(), "unexpected violations: {found:?}");
+    }
+
+    #[test]
+    fn no_platform_crate_or_language_module_takes_a_build_version_of_its_own() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let found = version_uses(&root).unwrap();
+        assert!(found.is_empty(), "{found:?}");
+    }
+
+    #[test]
+    fn a_crate_version_or_the_build_version_in_platform_code_is_a_violation() {
+        let found = version_uses_in(
+            "crates/platform/http/src/send.rs",
+            "fn a() {}\nconst A: &str = env!(\"CARGO_PKG_VERSION\");\nconst B: Option<&str> = option_env!(\"ZEN_BUILD_VERSION\");\n",
+        );
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[0].0.starts_with("crates/platform/http/src/send.rs:2: `CARGO_PKG_VERSION`"), "{}", found[0]);
+        assert!(found[1].0.starts_with("crates/platform/http/src/send.rs:3: `ZEN_BUILD_VERSION`"), "{}", found[1]);
+    }
+
+    #[test]
+    fn only_the_platform_and_the_language_modules_are_checked_and_the_reference_driver_keeps_its_own_version() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str| {
+            let file = root.path().join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, "const V: &str = env!(\"CARGO_PKG_VERSION\");\n").unwrap();
+        };
+        write("crates/platform/net/src/lib.rs");
+        write("crates/lang/go/src/lib.rs");
+        write("crates/platform/db/reference-driver/main.rs");
+        write("crates/platform/db/target/debug/build/out.rs");
+        write("plugins/sql/src/lib.rs");
+        write("drivers/duckdb/src/main.rs");
+        write("apps/go-garden/src/main.rs");
+        let found = version_uses(root.path()).unwrap();
+        let paths: Vec<&str> = found.iter().map(|violation| violation.0.split(':').next().unwrap()).collect();
+        assert_eq!(paths, ["crates/platform/net/src/lib.rs", "crates/lang/go/src/lib.rs"]);
     }
 
     #[test]

@@ -141,6 +141,18 @@ fn the_log_keeps_its_newest_lines_and_cuts_long_ones() {
 }
 
 #[test]
+fn a_driver_is_told_the_running_product_and_its_version() {
+    zen_net::set_product("SqlScroll", "26.11.11");
+    let declaration = DriverDeclaration::parse_list(&manifest()).unwrap().remove(0);
+    let driver =
+        ExternalDriver::new(ExternalSpec { declaration, program: PathBuf::from("/none"), sha256: None, plugin: None });
+    assert_eq!(
+        driver.inner.client,
+        protocol::ClientInfo { name: "SqlScroll".to_owned(), version: "26.11.11".to_owned() }
+    );
+}
+
+#[test]
 fn declaring_keeps_a_driver_whose_spec_did_not_change() {
     let declaration = DriverDeclaration::parse_list(&manifest()).unwrap().remove(0);
     let spec = ExternalSpec { declaration, program: PathBuf::from("/none"), sha256: None, plugin: Some("duck".into()) };

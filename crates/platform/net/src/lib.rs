@@ -1,5 +1,7 @@
+mod product;
 mod settings;
 
+pub use product::{Product, product, set_product};
 pub use settings::{ProxyKind, ProxyMode, ProxySettings};
 
 #[cfg(not(target_arch = "wasm32"))]

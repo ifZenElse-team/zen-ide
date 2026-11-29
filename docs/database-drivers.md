@@ -89,7 +89,7 @@ connection's password from it anyway.
 The first request. Until it is answered, every other request is answered with `-32600`.
 
 ```json
-{ "protocol": 1, "driver": "duckdb", "client": { "name": "Zen GoGarden", "version": "26.10.3" } }
+{ "protocol": 1, "driver": "duckdb", "client": { "name": "GoGarden", "version": "26.10.3" } }
 ```
 
 The result names the protocol (it must be the one asked for), the driver (its `id` must be the

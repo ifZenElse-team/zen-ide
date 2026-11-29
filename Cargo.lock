@@ -9437,6 +9437,7 @@ dependencies = [
  "tokio-util",
  "ureq",
  "webpki-roots",
+ "zen-net",
  "zen-secrets",
  "zen-syntax",
  "zeroize",
