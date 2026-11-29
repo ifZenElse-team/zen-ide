@@ -55,7 +55,8 @@ The family's mascot is **Kozō** (小僧), a young novice monk sitting in the lo
 pixel art of our own. Each product's Kozō wears a robe in the colours of its tile and has a prop
 from its image (GoGarden a watering can, RustRonin a wooden sword, WebWave a surfboard, JvmJizo a
 small stone Jizō with a red bib, Zen Toolbox a toolbox...); the family's wears the Zen indigo. The design and where he appears:
-[ADR-0125](adr/0125-kozo-the-family-mascot.md).
+[ADR-0125](adr/0125-kozo-the-family-mascot.md); he is in the IDEs and Zen Toolbox, not on the website
+([ADR-0302](adr/0302-the-website-as-the-front-door.md)).
 
 ### Reserve names
 

@@ -10,16 +10,24 @@ ports 80 and 443 for `ide.ifzenelse.space`.
 | Path | Served by |
 |---|---|
 | `/releases/*`, `/api/*` | the `zen-releases` container: the signed manifest, artifacts, health and publishing API |
-| `/fonts/*` | `assets/fonts` (Inter, SIL Open Font License; `OFL-Inter.txt` is served next to it) |
-| everything else | the website a release made live (`/srv/zen-releases/data/site/current`, a link to the stage it came with, [ADR-0171](../../docs/adr/0171-releases-from-a-protected-tag-through-gitlab.md)) when there is one; else any file in [`site/`](site/): the landing page `index.html`, `changelog.html` (renders `/releases/changelog.json`, published by every `cargo xtask release`), `img/kozo/` (the pictures of Kozō, written by `cargo xtask mascot` and committed), `docs/` (built from [docs/guide](../../docs/guide/README.md) by `cargo xtask site-docs`, run when the server is deployed), and `install.sh` (served as `text/plain`) |
+| `/fonts/*` | `assets/fonts` (Inter, SIL Open Font License; `OFL-Inter.txt` is served next to it); no page of the website uses it since [ADR-0302](../../docs/adr/0302-the-website-as-the-front-door.md), it stays for old links |
+| `/icons/*` | `assets/icons` (the product icons the landing page shows, `/icons/products/<id>.svg`) |
+| everything else | the website a release made live (`/srv/zen-releases/data/site/current`, a link to the stage it came with, [ADR-0171](../../docs/adr/0171-releases-from-a-protected-tag-through-gitlab.md)) when there is one; else any file in [`site/`](site/): the landing page `index.html`, `site.css` (the one stylesheet of every page, the guide's too), `changelog.html` (renders `/releases/changelog.json`, published by every `cargo xtask release`), `privacy/`, `img/` (the pictures of GoGarden, snapshots of its window), `docs/` (built from [docs/guide](../../docs/guide/README.md) by `cargo xtask site-docs`, run when the server is deployed), and `install.sh` (served as `text/plain`) |
 
-The landing page has no build step, no external resources, no cookies and no trackers. Its primary
-action is the Terminal install command `curl -fsSL https://ide.ifzenelse.space/install.sh | sh` (the
-app is not notarised yet, so Gatekeeper blocks a downloaded `.dmg`). Its secondary download link
-reads `/releases/manifest.json`, picks the newest `toolbox` release on the `stable` channel that has
-a `macos-aarch64` artifact, and links to the installer uploaded next to the artifacts at
-`/releases/artifacts/toolbox/<version>/Zen-Toolbox-<version>-macos-aarch64.dmg`; without such a
-release it shows "Not available yet". Edit `site/index.html` to change it; the next release brings it.
+The website has no build step, no external resources, no web fonts, no cookies and no trackers
+([ADR-0302](../../docs/adr/0302-the-website-as-the-front-door.md)). Every page links `site.css`
+with a relative address, so that a staged website (`/releases/staged-site/<stage>/`) shows its own
+styles; the website is served with `Cache-Control: public, max-age=300`, so a new stylesheet reaches
+visitors within five minutes of a release. The landing page's primary action is the install command
+`curl -fsSL https://ide.ifzenelse.space/install.sh | sh` (macOS on Apple silicon and Linux; the app is
+not notarised yet, so Gatekeeper blocks a downloaded `.dmg`), or on Windows the Zen Toolbox zip
+archive. Its script reads `/releases/manifest.json` and picks, for each download, the newest release
+on the `stable` channel with an artifact for that platform: the `.dmg` at
+`/releases/artifacts/toolbox/<version>/Zen-Toolbox-<version>-macos-aarch64.dmg`, the `.deb`
+packages (`zen-toolbox_<version>_amd64.deb`, `gogarden_<version>_amd64.deb`) and the Windows zip
+archives (`Zen-Toolbox-<version>-windows-x86_64.zip`, `GoGarden-<version>-windows-x86_64.zip`), all
+uploaded next to the artifacts. Without JavaScript the commands are shown for every system and the
+download buttons are hidden. Edit `site/` to change it; the next release brings it.
 
 ## Limits and integrity
 

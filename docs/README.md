@@ -174,7 +174,7 @@ ADR-0179 as it stood then; the gate refuses two records under one number.
 | [0122](adr/0122-scratch-files-and-buffers.md) | Scratch files and buffers live in the IDE's data folder and are ordinary files of their language | Proposed |
 | [0123](adr/0123-mark-directory-as-excluded.md) | Mark Directory as Excluded writes the module file, and folders are excluded by the kind of project, not by name | Proposed |
 | [0124](adr/0124-associate-and-override-file-types.md) | Associate with File Type and Override File Type | Proposed |
-| [0125](adr/0125-kozo-the-family-mascot.md) | Kozō, the family mascot | Proposed |
+| [0125](adr/0125-kozo-the-family-mascot.md) | Kozō, the family mascot | Proposed; the website part superseded by [ADR-0302](adr/0302-the-website-as-the-front-door.md) |
 | [0126](adr/0126-vue-language-server-and-npm-paths-in-server-options.md) | The Vue plug-in runs the Vue language server in full mode; server options can name paths in npm packages | Proposed |
 | [0127](adr/0127-npm-language-servers-in-the-ides-own-folder.md) | Language servers installed with npm go into the IDE's own folder, never among the global packages | Proposed |
 | [0128](adr/0128-a-plugin-installs-its-language-servers.md) | Installing a plug-in installs its language servers, and every server says where it runs from | Proposed |
@@ -338,6 +338,7 @@ ADR-0179 as it stood then; the gate refuses two records under one number.
 | [0299](adr/0299-cluster-state-beside-a-project-index.md) | Cluster state beside a project index, with another plug-in's window values | Accepted (the owner, 2026-11-16) |
 | [0300](adr/0300-releases-from-github.md) | Releases from GitHub | Accepted; the tag that starts a release superseded by [ADR-0301](adr/0301-releases-start-from-a-release-branch.md) |
 | [0301](adr/0301-releases-start-from-a-release-branch.md) | Releases start from a `release` branch; the tag records a finished release | Accepted (the owner, 2026-11-28) |
+| [0302](adr/0302-the-website-as-the-front-door.md) | The website is the public front door: one purpose, one stylesheet, no mascot | Accepted (the owner, 2026-11-29) |
 
 ## Open questions
 
