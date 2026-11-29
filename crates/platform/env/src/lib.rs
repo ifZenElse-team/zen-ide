@@ -6,6 +6,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+mod home;
+
+pub use home::{expand_home, expand_home_in, home_dir, home_dir_from, with_tilde, with_tilde_in};
+
 pub const TIMEOUT: Duration = Duration::from_secs(10);
 
 pub const SERVERS_WAIT: Duration = Duration::from_secs(5);

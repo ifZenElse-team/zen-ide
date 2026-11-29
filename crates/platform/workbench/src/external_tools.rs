@@ -395,8 +395,7 @@ pub fn macro_context(session: &mut Session, file: Option<&Path>) -> MacroContext
         project,
         clipboard,
         goroot: env_path(session, "GOROOT"),
-        gopath: env_path(session, "GOPATH")
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join("go"))),
+        gopath: env_path(session, "GOPATH").or_else(|| zen_env::home_dir().map(|home| home.join("go"))),
         temp_dir: Some(std::env::temp_dir()),
         ..MacroContext::default()
     };

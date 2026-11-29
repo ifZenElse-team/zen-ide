@@ -583,7 +583,7 @@ pub struct SourceFile {
 }
 
 pub fn source_files(source: &zen_syntax::ToolSource) -> Vec<SourceFile> {
-    let home = zen_env::var("HOME").map(PathBuf::from);
+    let home = zen_env::home_dir();
     let expand = |path: PathBuf| match (path.strip_prefix("~"), &home) {
         (Ok(rest), Some(home)) => home.join(rest),
         _ => path,

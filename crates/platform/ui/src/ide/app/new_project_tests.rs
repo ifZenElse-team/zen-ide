@@ -16,6 +16,10 @@ use crate::accessibility::testing::find;
 use zen_workbench::build_tools::BuildEnv;
 use zen_workbench::jdk::{Jdks, Sources, Store};
 
+const LONG_HELP: &str = "Go variables such as GOPROXY=https://proxy.golang.org; separate them with \";\". They are saved with the project in .zen/go.json, shared with everyone who has it, and reach go mod init, every go command the IDE runs for the project, and gopls.";
+
+const LONG_WORD: &str = "AVeryLongNameWithoutAnySpaceThatAGeneratorMightGiveAFieldOrItsHintAndThatNoRowOfTheFormCanHoldOnItsOwnAtAllEvenInAWideWindow";
+
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 #[derive(Clone)]
@@ -33,6 +37,7 @@ struct Fake {
     lists: bool,
     service: Option<&'static str>,
     asked: Arc<AtomicBool>,
+    long_help: bool,
 }
 
 impl Fake {
@@ -51,6 +56,7 @@ impl Fake {
             lists: false,
             service: None,
             asked: Arc::default(),
+            long_help: false,
         }
     }
 
@@ -106,6 +112,21 @@ impl ProjectGenerator for Fake {
         }
         if self.fail_form.swap(false, Ordering::Relaxed) {
             return Err("the service does not answer".to_owned());
+        }
+        if self.long_help {
+            let mut fields = vec![
+                json!({ "id": "root", "label": "Root", "type": "choice", "required": true, "default": "local",
+                        "options": [{ "value": "local", "label": "Local…" }] }),
+                json!({ "id": "folder", "label": "Folder", "type": "path", "required": true }),
+                json!({ "id": "module", "label": "Module", "type": "text", "default": "untitled" }),
+                json!({ "id": "environment", "label": "Environment", "type": "text", "help": LONG_HELP }),
+                json!({ "id": "word", "label": LONG_WORD, "type": "text", "help": LONG_WORD }),
+                json!({ "id": "sample", "label": "Add sample code", "type": "check", "default": true }),
+            ];
+            fields.extend((0..12).map(
+                |index| json!({ "id": format!("more{index}"), "label": format!("More {index}"), "type": "text" }),
+            ));
+            return serde_json::from_value(json!({ "fields": fields })).map_err(|error| error.to_string());
         }
         if self.jvm {
             return serde_json::from_value(json!({ "fields": [
@@ -285,6 +306,13 @@ impl Window {
                 self.app.welcome.new_project.as_mut().unwrap().set_location(&mut dispatch, location);
             }
         }
+    }
+
+    fn choose_on_welcome(&mut self, generator: &str) {
+        let registry = Arc::clone(&self.app.shared.registry);
+        let session = &mut self.app.welcome_session;
+        let mut dispatch = |id: &str, params| crate::ide::dialog_dispatch(&registry, session, false, id, params);
+        self.app.welcome.new_project.as_mut().unwrap().choose(&mut dispatch, generator.to_owned());
     }
 
     fn with_project_dialog<T>(&mut self, work: impl FnOnce(&mut IdeView, &mut Dispatch<'_>) -> T) -> T {
@@ -1164,4 +1192,85 @@ fn an_agent_in_the_welcome_screen_s_wizard_never_trusts_the_project() {
     window.click(Role::Button, &t!("ide-new-project-create"));
     window.until("the project", |_| target.is_dir());
     assert!(!zen_workbench::trust::is_trusted(&trust, &target));
+}
+
+const SMALL_SCREEN_WINDOWS: [(egui::Vec2, f32); 5] = [
+    (egui::vec2(960.0, 650.0), 1.0),
+    (egui::vec2(960.0, 506.0), 1.25),
+    (egui::vec2(853.0, 417.0), 1.5),
+    (egui::vec2(640.0, 480.0), 1.0),
+    (egui::vec2(520.0, 400.0), 1.5),
+];
+
+fn outside(tree: &TreeUpdate, size: egui::Vec2) -> Vec<String> {
+    let checked = [Role::ListBoxOption, Role::TextInput, Role::CheckBox, Role::Button, Role::Label, Role::ComboBox];
+    let footer = [t!("ide-new-project-create"), t!("settings-cancel")];
+    tree.nodes
+        .iter()
+        .filter(|(_, node)| checked.contains(&node.role()))
+        .filter_map(|(_, node)| {
+            let bounds = node.bounds()?;
+            let name = crate::accessibility::accessible_name(node, &tree.nodes).unwrap_or_default();
+            let wide = bounds.x0 < 0.0 || bounds.x1 > f64::from(size.x);
+            let low = footer.contains(&name) && (bounds.y0 < 0.0 || bounds.y1 > f64::from(size.y));
+            (wide || low).then(|| {
+                format!(
+                    "{:?} {name:?} x {:.0}..{:.0} y {:.0}..{:.0}",
+                    node.role(),
+                    bounds.x0,
+                    bounds.x1,
+                    bounds.y0,
+                    bounds.y1
+                )
+            })
+        })
+        .collect()
+}
+
+fn dialog_span(tree: &TreeUpdate) -> (f64, f64) {
+    let title = t!("ide-new-project-title");
+    let create = t!("ide-new-project-create");
+    let named = |role: Role, name: &str| {
+        tree.nodes
+            .iter()
+            .filter(move |(_, node)| node.role() == role)
+            .filter(move |(_, node)| crate::accessibility::accessible_name(node, &tree.nodes).as_deref() == Some(name))
+            .filter_map(|(_, node)| node.bounds())
+            .collect::<Vec<_>>()
+    };
+    let left = named(Role::Label, &title).iter().map(|bounds| bounds.x0).fold(f64::INFINITY, f64::min);
+    let right = named(Role::Button, &create).iter().map(|bounds| bounds.x1).fold(f64::NEG_INFINITY, f64::max);
+    (left, right)
+}
+
+#[test]
+fn the_new_project_form_stays_inside_a_small_window_at_every_scale_whichever_kind_is_chosen() {
+    let mut found = Vec::new();
+    for (size, scale) in SMALL_SCREEN_WINDOWS {
+        let mut window = Window::new(false, vec![Fake { long_help: true, ..Fake::new("go") }]);
+        window.screen = crate::offscreen::Offscreen::new(size, scale);
+        window.steps(3);
+        window.click(Role::Button, &t!("ide-welcome-new"));
+        window.steps(5);
+        assert!(window.has(Role::ListBoxOption, "Type go"));
+        assert!(window.has(Role::Label, LONG_HELP));
+        let tree = window.tree();
+        let go = dialog_span(&tree);
+        let outside = outside(&tree, size);
+        window.snapshot(&format!("new-project-{}x{}@{scale}", size.x, size.y));
+        window.choose_on_welcome("empty");
+        window.steps(5);
+        let empty = dialog_span(&window.tree());
+        let place = format!("{}x{} at {scale}", size.x, size.y);
+        if !outside.is_empty() {
+            found.push(format!("{place}: outside the window:\n{}", outside.join("\n")));
+        }
+        if go != empty {
+            found.push(format!(
+                "{place}: the dialog spans x {:.0}..{:.0} for Go, {:.0}..{:.0} for Empty Project",
+                go.0, go.1, empty.0, empty.1
+            ));
+        }
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
 }

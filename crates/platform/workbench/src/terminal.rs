@@ -1048,7 +1048,7 @@ fn project_root(session: &Session) -> Option<PathBuf> {
 }
 
 pub fn default_cwd(session: &Session) -> PathBuf {
-    project_root(session).or_else(|| std::env::var_os("HOME").map(PathBuf::from)).unwrap_or_else(std::env::temp_dir)
+    project_root(session).or_else(zen_env::home_dir).unwrap_or_else(std::env::temp_dir)
 }
 
 pub fn restore_pending(session: &mut Session) -> Result<(), CommandError> {

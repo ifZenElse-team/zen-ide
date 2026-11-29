@@ -465,17 +465,12 @@ fn shared(session: &mut Session) -> NewProjects {
     projects
 }
 
-fn home() -> PathBuf {
-    std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from)
+fn expanded(text: &str) -> PathBuf {
+    zen_env::expand_home(text.trim())
 }
 
-fn expanded(text: &str) -> PathBuf {
-    let text = text.trim();
-    match text.strip_prefix('~') {
-        Some("") => home(),
-        Some(rest) if rest.starts_with('/') => home().join(&rest[1..]),
-        _ => PathBuf::from(text),
-    }
+fn projects_folder(home: Option<PathBuf>) -> PathBuf {
+    home.unwrap_or_else(std::env::temp_dir).join("Projects")
 }
 
 pub fn default_directory(session: &Session) -> PathBuf {
@@ -483,7 +478,7 @@ pub fn default_directory(session: &Session) -> PathBuf {
         .settings()
         .get::<String>(DEFAULT_DIRECTORY)
         .filter(|directory| !directory.trim().is_empty())
-        .map_or_else(|| home().join("Projects"), |directory| expanded(&directory))
+        .map_or_else(|| projects_folder(zen_env::home_dir()), |directory| expanded(&directory))
 }
 
 fn suggested(directory: &Path) -> PathBuf {

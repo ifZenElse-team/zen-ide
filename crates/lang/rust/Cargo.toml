@@ -12,6 +12,7 @@ schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 zen-core.workspace = true
+zen-env.workspace = true
 zen-i18n.workspace = true
 zen-lsp.workspace = true
 zen-modules.workspace = true

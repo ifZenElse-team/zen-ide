@@ -55,7 +55,7 @@ pub fn parse(text: &str) -> Option<Link> {
 pub fn resolve(target: &str, bases: &[PathBuf]) -> Option<PathBuf> {
     let exists = |path: &Path| std::fs::metadata(path).is_ok();
     let path = match target.strip_prefix("~/") {
-        Some(rest) => PathBuf::from(std::env::var_os("HOME")?).join(rest),
+        Some(rest) => zen_env::home_dir()?.join(rest),
         None => PathBuf::from(target),
     };
     if path.is_absolute() {
