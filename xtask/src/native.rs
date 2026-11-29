@@ -134,11 +134,7 @@ pub(crate) fn build(
     };
     let exe = if platform == Platform::Windows { format!("{}.exe", product.binary) } else { product.binary.to_owned() };
     std::fs::create_dir_all(folder.join("bin")).map_err(|error| error.to_string())?;
-    let from = built.join(&exe);
-    let installed =
-        if platform == Platform::Windows { format!("{}.exe", product.id) } else { product.binary.to_owned() };
-    std::fs::copy(&from, folder.join("bin").join(&installed))
-        .map_err(|error| format!("{}: {error}", from.display()))?;
+    let update_only = place_programs(product, platform, &built.join(&exe), &folder.join("bin"))?;
     if product.id != "toolbox" {
         bundle_plugins(product.id, &folder.join("Resources/plugins"))?;
     }
@@ -180,6 +176,9 @@ pub(crate) fn build(
             (path, "package")
         }
         _ => {
+            for extra in &update_only {
+                std::fs::remove_file(extra).map_err(|error| format!("{}: {error}", extra.display()))?;
+            }
             let name = format!("{}-{version}-{}.zip", product.name.replace(' ', "-"), platform.id());
             run(Command::new("zip").args(["-qr", "-X"]).arg(&name).arg(product.name).current_dir(&dist), "zip")?;
             let path = out.join(&name);
@@ -192,6 +191,33 @@ pub(crate) fn build(
     record.platform = platform.id();
     record.gate = gate.recorded().to_owned();
     crate::release_flow::finish(out, record, &[(archive, "update"), download])
+}
+
+pub(crate) fn program_names(product: &Product, platform: Platform) -> (String, Vec<String>) {
+    if platform != Platform::Windows {
+        return (product.binary.to_owned(), Vec::new());
+    }
+    let download = format!("{}.exe", product.id);
+    let also = format!("{}.exe", product.binary);
+    (download.clone(), if also == download { Vec::new() } else { vec![also] })
+}
+
+pub(crate) fn place_programs(
+    product: &Product,
+    platform: Platform,
+    from: &Path,
+    bin: &Path,
+) -> Result<Vec<PathBuf>, String> {
+    let (name, update_only) = program_names(product, platform);
+    let copy = |to: &Path| std::fs::copy(from, to).map(drop).map_err(|error| format!("{}: {error}", from.display()));
+    copy(&bin.join(name))?;
+    let mut extra = Vec::new();
+    for name in update_only {
+        let path = bin.join(name);
+        copy(&path)?;
+        extra.push(path);
+    }
+    Ok(extra)
 }
 
 pub(crate) fn package_name(product: &Product) -> &'static str {
@@ -249,6 +275,32 @@ pub(crate) fn published() -> Result<Vec<(String, String, Vec<String>)>, String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_windows_update_archive_of_zen_toolbox_holds_both_names_and_the_zip_the_documented_one() {
+        let toolbox = crate::cross::product("toolbox").unwrap();
+        assert_eq!(
+            program_names(&toolbox, Platform::Windows),
+            ("toolbox.exe".to_owned(), vec!["zen-toolbox.exe".to_owned()])
+        );
+        assert_eq!(program_names(&toolbox, Platform::Linux), ("zen-toolbox".to_owned(), Vec::new()));
+        for (id, _, _) in crate::release::IDES {
+            let ide = crate::cross::product(id).unwrap();
+            assert_eq!(program_names(&ide, Platform::Windows), (format!("{id}.exe"), Vec::new()), "{id}");
+            assert_eq!(program_names(&ide, Platform::Linux), ((*id).to_owned(), Vec::new()), "{id}");
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let built = dir.path().join("zen-toolbox.exe");
+        std::fs::write(&built, "the program").unwrap();
+        let bin = dir.path().join("Zen Toolbox/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let extra = place_programs(&toolbox, Platform::Windows, &built, &bin).unwrap();
+        assert_eq!(extra, [bin.join("zen-toolbox.exe")]);
+        for name in ["toolbox.exe", "zen-toolbox.exe"] {
+            assert_eq!(std::fs::read_to_string(bin.join(name)).unwrap(), "the program", "{name}");
+        }
+    }
 
     #[test]
     fn platforms_are_chosen_by_name() {

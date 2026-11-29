@@ -501,6 +501,13 @@ maintainer's machine.
   release as Zen Toolbox installs it (`bin/<product>.exe`, the plug-ins in `Resources/plugins`),
   published as the `windows-x86_64` platform, and `<Name>-<version>-windows-x86_64.zip` for the
   website's Windows tab.
+- **Zen Toolbox on Windows has two names for now.** Its update archive holds the program twice, as
+  `bin/zen-toolbox.exe` and `bin/toolbox.exe` (about 10 MB more, compressed), while the `.zip` keeps
+  only `bin\toolbox.exe`, the name the website tells people to run. Copies of Zen Toolbox 0.3.18
+  and earlier update themselves only from `bin/zen-toolbox.exe`, which the archives never held, so
+  none of them could update; copies built since accept either name. Drop `bin/toolbox.exe` from the
+  update archive (`program_names` in `xtask/src/native.rs`) two Zen Toolbox releases after the first
+  one that carries both, once the copies out there have had the chance to update.
 - Each platform's build is a folder of its own with `build.json` (its `platform`), beside the macOS
   one (`<id>-<version>-linux`). `release-publish` verifies every build first (files, commit, tree,
   gate), publishes macOS first, and keeps the IDEs all or nothing: each platform in the set has every

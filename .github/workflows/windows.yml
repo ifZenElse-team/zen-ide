@@ -16,6 +16,7 @@ on:
       - xtask/src/msi.rs
       - xtask/src/icon.rs
       - xtask/src/native.rs
+      - xtask/src/windows.rs
       - Cargo.lock
   workflow_dispatch:
     inputs:
@@ -207,6 +208,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/unpacked"
           tar -xzf "$RUNNER_TEMP"/out/*/toolbox-0.0.1-windows-x86_64.tar.gz -C "$RUNNER_TEMP/unpacked"
           ls -l "$RUNNER_TEMP"/unpacked/bin
+          test "$(ls "$RUNNER_TEMP"/unpacked/bin | tr '\n' ' ')" = "toolbox.exe zen-toolbox.exe "
+          cmp "$RUNNER_TEMP"/unpacked/bin/toolbox.exe "$RUNNER_TEMP"/unpacked/bin/zen-toolbox.exe
+          test "$(unzip -Z1 "$RUNNER_TEMP"/out/*/Zen-Toolbox-0.0.1-windows-x86_64.zip | grep '/bin/.')" = "Zen Toolbox/bin/toolbox.exe"
+          ls -l "$RUNNER_TEMP"/out/*/
           x86_64-w64-mingw32-objdump -h "$RUNNER_TEMP"/unpacked/bin/*.exe | grep -q '\.rsrc'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -227,7 +232,7 @@ jobs:
           path: cross
       - name: Start and draw
         run: |
-          $exe = Get-ChildItem cross\*.exe | Select-Object -First 1
+          $exe = Get-Item cross\zen-toolbox.exe
           $exe.VersionInfo | Format-List CompanyName, ProductName, FileVersion
           $shots = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\shots"
           $env:ZEN_DATA_DIR = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\data").FullName

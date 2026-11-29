@@ -24,3 +24,5 @@
 
 - Zen Toolbox on Windows can update itself: it looked for `bin\zen-toolbox.exe` in the update
   archive, which holds `bin\toolbox.exe`, and stopped with "the archive has no bin/zen-toolbox".
+- The Windows update archive of Zen Toolbox holds the program also as `bin\zen-toolbox.exe`, the name
+  Zen Toolbox 0.3.18 and earlier look for, so that they can update themselves to the next release.
