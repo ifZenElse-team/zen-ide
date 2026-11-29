@@ -1191,6 +1191,7 @@ impl DiffTab {
                             .margin(egui::Margin::ZERO)
                             .desired_width(wrap)
                             .desired_rows(1)
+                            .min_size(vec2(wrap, content.height()))
                             .hint_text(hint)
                             .layouter(&mut layouter);
                         ui.scope_builder(egui::UiBuilder::new().max_rect(text_rect), |ui| edit.show(ui)).inner
@@ -2084,6 +2085,10 @@ mod tests {
         assert_eq!(tab.view.after, "one\n2\n", "a file dropped on a pane gives it its text");
         assert_eq!(tab.view.after_title, file.display().to_string());
         assert!(dropped.rehunk);
+        frame(click(right_pane), Vec::new(), &mut tab);
+        frame(vec![egui::Event::Text("z".to_owned())], Vec::new(), &mut tab);
+        assert_eq!(tab.view.after, "one\n2\nz", "a click below a pane's last line types at its end");
+        assert_eq!(tab.view.before, "one\ntwo\nx");
 
         let view = DiffView {
             path: file.clone(),

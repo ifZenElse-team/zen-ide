@@ -304,7 +304,11 @@ it moves, and catches up a moment after you stop typing. Files nothing can be re
 
 The arrows move the caret; with **⌥** by words, with **⌘** to the line's start and end or the
 file's start and end; **⇧** selects as it moves. **⌘A** selects all. A double click selects a word,
-a triple click the line; a click on a line number selects the line.
+a triple click the line; a click on a line number selects the line. A click in the empty area
+below the last line acts on the last line: the caret goes to the column nearest the pointer, which
+is the line's end when the pointer is right of its text, and **⇧**-click, dragging, double and
+triple clicks and the right-click menu work from there as on any line. The gutter below the last
+line does nothing.
 
 With **Settings → Editor → General → Smart Keys → Use "CamelHumps" words** on, a word stops at its
 camel humps: in `fooBarBaz`, **⌥←** and **⌥→** (with **⇧**, selecting) stop at `Bar` and `Baz`, and

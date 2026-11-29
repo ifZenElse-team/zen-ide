@@ -1467,7 +1467,8 @@ impl EditorView {
                 let origin = ui.min_rect().min;
                 let size = vec2(content_width.max(viewport.width()), content_height);
                 let (_, content) = ui.allocate_space(size);
-                let response = ui.interact(content, id, Sense::click_and_drag());
+                let shown_area = Rect::from_min_size(origin + viewport.min.to_vec2(), viewport.size());
+                let response = ui.interact(content.union(shown_area), id, Sense::click_and_drag());
                 if response.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
                 }
@@ -1929,6 +1930,8 @@ impl EditorView {
                         hint_columns: placed.iter().map(|place| place.column).collect(),
                     }
                 };
+                let text_bottom = origin.y + TOP + layout.height(&rows, rows.len());
+                let on_text = |pos: &egui::Pos2| pos.y < text_bottom;
                 let locate = |pos: egui::Pos2| -> (usize, usize, bool) {
                     let at = pointed(pos);
                     if let Some(&(from, shift, mark_right)) = tail_shifts.get(&at.line)
@@ -1972,7 +1975,9 @@ impl EditorView {
                     hovered_bottom = at.top + line_height;
                 }
                 self.problem_popups.hover(ui, &path, hovered_problems, response.hover_pos(), hovered_bottom);
-                if let Some(pos) = response.hover_pos().filter(|_| ui.input(|input| input.modifiers.command)) {
+                if let Some(pos) =
+                    response.hover_pos().filter(on_text).filter(|_| ui.input(|input| input.modifiers.command))
+                {
                     let (start, end) = unit_at(snapshot, offset_at(pos), 2, false);
                     let at = pointed(pos);
                     let line = at.line;
@@ -2035,14 +2040,14 @@ impl EditorView {
                     };
                     let held = ui.input(|input| input.modifiers);
                     let pressed = ui.input(|input| input.pointer.any_down());
-                    if let Some(pos) = response.hover_pos().filter(|_| held.is_none() && !pressed) {
+                    if let Some(pos) = response.hover_pos().filter(on_text).filter(|_| held.is_none() && !pressed) {
                         let frame = ui.ctx().cumulative_frame_nr();
                         self.value_hover = under(pos).map(|(expression, anchor)| (expression, anchor, frame));
                     }
                     let only_alt = held.alt && !held.shift && !held.command && !held.ctrl;
                     if response.clicked()
                         && only_alt
-                        && let Some(pos) = response.interact_pointer_pos()
+                        && let Some(pos) = response.interact_pointer_pos().filter(on_text)
                         && let Some((expression, anchor)) = under(pos)
                     {
                         self.value_anchor = Some(anchor);
@@ -2053,7 +2058,7 @@ impl EditorView {
                 self.drawn_run_inlay = None;
                 if run_inlay
                     && self.execution.as_ref().is_some_and(|(_, stopped)| stopped.is_some())
-                    && let Some(pos) = ui.ctx().pointer_hover_pos().filter(|pos| response.rect.contains(*pos))
+                    && let Some(pos) = ui.ctx().pointer_hover_pos().filter(|pos| response.rect.contains(*pos) && on_text(pos))
                 {
                     let at = pointed(pos);
                     if execution_line != Some(at.line) {
@@ -2101,7 +2106,7 @@ impl EditorView {
                     let (start, end) = unit_at(snapshot, offset, clicks, click_humps);
                     self.column_drag = None;
                     let (word_start, word_end) = unit_at(snapshot, offset, 2, false);
-                    if modifiers.command && !modifiers.alt && clicks == 1 && word_end > word_start {
+                    if modifiers.command && !modifiers.alt && clicks == 1 && word_end > word_start && on_text(&pos) {
                         let command =
                             if modifiers.shift { "navigate.typeDeclaration.goTo" } else { "navigate.declaration.goTo" };
                         intents.push(Intent(command, json!({ "path": path, "offset": offset })));
@@ -2347,7 +2352,11 @@ impl EditorView {
             let row = layout.row_at(&rows, y - gutter.top() - TOP + scrolled_to);
             rows.get(row.min(rows.len().saturating_sub(1))).copied().unwrap_or_default()
         };
-        let hovered_line = gutter_response.hover_pos().filter(|pos| numbers.contains(*pos)).map(|pos| line_at(pos.y));
+        let on_a_line = |y: f32| layout.row_at(&rows, y - gutter.top() - TOP + scrolled_to) < rows.len();
+        let hovered_line = gutter_response
+            .hover_pos()
+            .filter(|pos| numbers.contains(*pos) && on_a_line(pos.y))
+            .map(|pos| line_at(pos.y));
         self.drawn_marks.clear();
         self.drawn_bookmarks.clear();
         self.drawn_execution = None;
@@ -2519,9 +2528,11 @@ impl EditorView {
         if gutter_response.secondary_clicked()
             && let Some(pos) = gutter_response.interact_pointer_pos()
         {
-            let line = line_at(pos.y);
-            self.gutter_menu_line = Some(line);
-            if numbers.contains(pos) && breakpoints.iter().any(|breakpoint| breakpoint.line == line) {
+            self.gutter_menu_line = on_a_line(pos.y).then(|| line_at(pos.y));
+            if let Some(line) = self.gutter_menu_line
+                && numbers.contains(pos)
+                && breakpoints.iter().any(|breakpoint| breakpoint.line == line)
+            {
                 self.no_gutter_menu = true;
                 self.breakpoint_anchor = Some(pos + vec2(8.0, 8.0));
                 self.gutter_actions
@@ -2532,6 +2543,7 @@ impl EditorView {
         if gutter_response.drag_started()
             && let Some(origin) = ui.input(|input| input.pointer.press_origin())
             && numbers.contains(origin)
+            && on_a_line(origin.y)
         {
             let line = line_at(origin.y);
             self.breakpoint_drag = breakpoints.iter().any(|breakpoint| breakpoint.line == line).then_some(line);
@@ -2568,6 +2580,7 @@ impl EditorView {
         if gutter_response.middle_clicked()
             && let Some(pos) = gutter_response.interact_pointer_pos()
             && numbers.contains(pos)
+            && on_a_line(pos.y)
         {
             let line = line_at(pos.y);
             if breakpoints.iter().any(|breakpoint| breakpoint.line == line) {
@@ -2624,6 +2637,7 @@ impl EditorView {
             && marker_clicked.is_none()
             && !swatch_clicked
             && let Some(pos) = gutter_response.interact_pointer_pos()
+            && on_a_line(pos.y)
         {
             let line = line_at(pos.y);
             if numbers.contains(pos) {
@@ -6869,6 +6883,178 @@ mod tests {
         editor.frame(vec![press(false, Modifiers::NONE)]);
         editor.frame(Vec::new());
         assert_eq!(editor.caret(), 11 + 3, "line 2, column 3");
+    }
+
+    impl Harness {
+        fn below_last_line(&self, column: f32) -> Vec<egui::Pos2> {
+            let lines = self.text().split('\n').count();
+            let x = gutter_width(lines, self.char_width(), false) + TEXT_LEFT + self.char_width() * column;
+            let bottom = TOP + self.view.line_height * (lines as f32 + 2.5);
+            [bottom, 420.0, 580.0].into_iter().map(|y| pos2(x, y)).collect()
+        }
+
+        fn selected(&self) -> String {
+            let document = self.session.state::<Workbench>().unwrap().active_document().unwrap();
+            let range = document.selections().primary().range();
+            document.text().chars().skip(range.start).take(range.len()).collect()
+        }
+    }
+
+    #[test]
+    fn a_click_below_the_last_line_goes_to_the_last_lines_nearest_column_and_takes_the_keyboard() {
+        let cases = [
+            ("first\nsecond\n", 0.2, 13),
+            ("first\nsecond\n", 2.0, 13),
+            ("first\nsecond\n", 40.0, 13),
+            ("first\nsecond", 0.2, 6),
+            ("first\nsecond", 2.0, 8),
+            ("first\nsecond", 40.0, 12),
+        ];
+        for (contents, column, expected) in cases {
+            let mut editor = Harness::new(contents);
+            for at in editor.below_last_line(column) {
+                editor.set_caret(0);
+                let ctx = editor.ctx.clone();
+                editor.view.release_focus(&ctx);
+                editor.frame(Vec::new());
+                assert!(!editor.view.has_focus_in(&editor.ctx));
+                editor.click(at);
+                assert_eq!(editor.caret(), expected, "{contents:?}: a click at {at:?} below the last line");
+                assert!(editor.view.has_focus_in(&editor.ctx), "the editor takes the keyboard");
+            }
+        }
+    }
+
+    #[test]
+    fn shift_click_drag_and_multi_clicks_below_the_last_line_act_on_the_last_line() {
+        let contents = "first\nsecond";
+        let mut editor = Harness::new(contents);
+        let char_width = editor.char_width();
+        let gutter = gutter_width(2, char_width, false);
+        let on_first = pos2(gutter + TEXT_LEFT + char_width * 2.0, editor.row(0));
+        let below = editor.below_last_line(30.0)[1];
+        editor.set_caret(2);
+        editor.click_with(below, Modifiers::SHIFT);
+        assert_eq!(editor.selected(), "rst\nsecond", "⇧-click extends the selection to the end of the file");
+        editor.set_caret(0);
+        editor.view.last_press = None;
+        editor.drag(below, on_first, Modifiers::NONE);
+        assert_eq!(editor.selected(), "rst\nsecond", "a drag from below the last line selects from the end");
+        assert_eq!(editor.caret(), 2);
+        editor.view.last_press = None;
+        editor.drag(on_first, below, Modifiers::NONE);
+        assert_eq!(editor.selected(), "rst\nsecond", "a drag that ends below the last line selects to the end");
+        assert_eq!(editor.caret(), contents.len());
+        let press = |pressed: bool| Event::PointerButton {
+            pos: below,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        editor.view.last_press = None;
+        editor.frame(vec![Event::PointerMoved(below), press(true)]);
+        editor.frame(vec![press(false)]);
+        editor.frame(vec![press(true)]);
+        assert_eq!(editor.selected(), "second", "a double click selects the last line's last word");
+        editor.frame(vec![press(false)]);
+        editor.frame(vec![press(true)]);
+        assert_eq!(editor.selected(), "second", "a triple click selects the last line");
+        editor.frame(vec![press(false)]);
+        editor.set_caret(0);
+        editor.view.last_press = None;
+        editor.click_with(editor.below_last_line(3.0)[1], Modifiers::COMMAND);
+        assert_eq!(editor.caret(), 6 + 3, "⌘-click below the text places the caret and looks nothing up");
+    }
+
+    #[test]
+    fn caret_gestures_below_the_last_line_land_at_the_end_of_the_last_line() {
+        let contents = "first\nsecond\n";
+        let mut editor = Harness::new(contents);
+        let below = editor.below_last_line(10.0)[1];
+        editor.set_caret(2);
+        editor.click_with(below, Modifiers::ALT | Modifiers::SHIFT);
+        let document = editor.session.state::<Workbench>().unwrap().active_document().unwrap();
+        let heads: Vec<usize> = document.selections().iter().map(|selection| selection.head).collect();
+        assert_eq!(heads, [2, contents.len()], "⌥⇧-click adds a caret at the end of the file");
+        editor.set_caret(2);
+        editor.view.last_press = None;
+        editor.click_with(below, Modifiers::ALT);
+        assert_eq!(editor.caret(), contents.len(), "⌥-click puts the caret there for a column selection");
+        let first =
+            pos2(gutter_width(3, editor.char_width(), false) + TEXT_LEFT + editor.char_width() * 2.0, editor.row(0));
+        editor.view.last_press = None;
+        editor.drag(below, first, Modifiers::ALT);
+        let document = editor.session.state::<Workbench>().unwrap().active_document().unwrap();
+        let ranges: Vec<(usize, usize)> =
+            document.selections().iter().map(|selection| (selection.anchor, selection.head)).collect();
+        assert_eq!(ranges, [(0, 2), (6, 8), (13, 13)], "⌥-drag from below makes a column from the last line");
+        editor.set_caret(2);
+        editor.view.last_press = None;
+        let secondary = |pressed| Event::PointerButton {
+            pos: below,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        editor.frame(vec![Event::PointerMoved(below), secondary(true)]);
+        editor.frame(vec![secondary(false)]);
+        editor.frame(Vec::new());
+        assert_eq!(editor.caret(), contents.len(), "a right click puts the caret there, as on a line");
+    }
+
+    #[test]
+    fn a_click_below_the_last_line_stops_before_a_fold_at_the_end_and_follows_soft_wraps() {
+        let text = "package main\n\nfunc main() {\n\tprintln(1)\n}";
+        let mut editor = Harness::new(text);
+        let block = text.find(" {\n").unwrap() + 2;
+        editor.registry.dispatch(&mut editor.session, "editor.fold.toggle", json!({ "start": block })).unwrap();
+        for _ in 0..3 {
+            editor.frame(Vec::new());
+        }
+        assert_eq!(editor.folded(), [(2, 4, true)]);
+        for at in editor.below_last_line(60.0) {
+            editor.set_caret(0);
+            editor.click(at);
+            assert_eq!(editor.caret(), block, "the last shown line's end, not inside the fold");
+            assert_eq!(editor.folded(), [(2, 4, true)], "the fold stays closed");
+        }
+
+        let long = format!("short\n{}", "word ".repeat(60));
+        let mut editor = Harness::new(&long);
+        editor.registry.dispatch(&mut editor.session, "editor.softWrap.toggle", json!({})).unwrap();
+        for _ in 0..3 {
+            editor.frame(Vec::new());
+        }
+        for at in editor.below_last_line(2.0) {
+            editor.set_caret(0);
+            editor.click(at);
+            let caret = editor.caret();
+            assert!(caret > 6 + 100 && caret < long.len(), "the last row of the wrapped line, at the pointer: {caret}");
+            assert!(editor.view.has_focus_in(&editor.ctx));
+        }
+    }
+
+    #[test]
+    fn the_gutter_below_the_last_line_does_nothing() {
+        let (mut editor, _, _) = Harness::with_debugger("first\nsecond\n");
+        for line in [4.0, 12.0, 24.0] {
+            editor.set_caret(2);
+            editor.click(editor.number(line as usize));
+            editor.click(pos2(gutter_width(3, editor.char_width(), false) - 4.0, editor.number(line as usize).y));
+            assert!(editor.breakpoint_lines().is_empty(), "no breakpoint on the last line");
+            assert_eq!(editor.selection(), (2, 2), "and no line selected");
+        }
+        editor.click(editor.number(1));
+        assert_eq!(editor.breakpoint_lines(), [1], "a line's number still sets one");
+    }
+
+    #[test]
+    fn a_click_right_of_a_lines_end_goes_to_that_lines_end() {
+        let mut editor = Harness::new("first\nsecond\nthird\n");
+        let x = gutter_width(4, editor.char_width(), false) + TEXT_LEFT + editor.char_width() * 40.0;
+        editor.set_caret(0);
+        editor.click(pos2(x, editor.row(1)));
+        assert_eq!(editor.caret(), 12, "the end of the second line");
     }
 
     #[test]
