@@ -1,0 +1,132 @@
+# Building from source
+
+> **Last updated:** 2026-11-29
+
+How to build, run and package every Zen IDE, Zen Toolbox and the command-line tool from a clone of
+this repository. Everyday commands and the quality gate for contributors are in
+[development.md](development.md); how a release is made is in [releasing.md](releasing.md).
+
+## Prerequisites
+
+Every system:
+
+1. Git, and Rust through [rustup](https://rustup.rs). A Rust from a system package manager is not
+   supported: it may lag behind stable and cannot add the WebAssembly target
+   ([ADR-0013](adr/0013-msrv-latest-stable.md)).
+2. Nothing else for Rust: in this repository, `rust-toolchain.toml` makes rustup install the stable
+   toolchain with `rustfmt`, `clippy` and the `wasm32-unknown-unknown` target on the first `cargo`
+   command. The plug-ins bundled with an IDE are built for that target.
+3. A C linker, which Rust itself needs to link a program:
+   - **macOS:** the command-line developer tools, which macOS offers to install the first time a
+     compiler is needed. Packaging also uses `codesign`,
+     `hdiutil` and `tar`, which macOS has.
+   - **Linux:** `gcc` (on Ubuntu, `sudo apt install build-essential`). The workspace needs no
+     development packages to build: CI builds and checks all of it on a stock `ubuntu-latest`
+     runner without installing any. To run an IDE you need a desktop session (X11 or Wayland).
+   - **Windows:** see [Windows](#windows) below.
+
+The gate (`cargo xtask ci`) also needs `cargo install --locked cargo-deny`.
+
+## The products
+
+The table is checked against the release list in `xtask/src/release.rs` by a test, so it lists
+every IDE that is released.
+
+| Product | Cargo package | Program | Run from source | Package like a release, never published |
+|---|---|---|---|---|
+| GoGarden | `go-garden` | `gogarden` | `cargo run -p go-garden` | `cargo xtask release-build gogarden 0.0.0 --trial` |
+| RustRonin | `rust-ronin` | `rustronin` | `cargo run -p rust-ronin` | `cargo xtask release-build rustronin 0.0.0 --trial` |
+| WebWave | `web-wave` | `webwave` | `cargo run -p web-wave` | `cargo xtask release-build webwave 0.0.0 --trial` |
+| JvmJizo | `jvm-jizo` | `jvmjizo` | `cargo run -p jvm-jizo` | `cargo xtask release-build jvmjizo 0.0.0 --trial` |
+| SqlScroll | `sql-scroll` | `sqlscroll` | `cargo run -p sql-scroll` | `cargo xtask release-build sqlscroll 0.0.0 --trial` |
+| DevopsDaruma | `devops-daruma` | `devopsdaruma` | `cargo run -p devops-daruma` | `cargo xtask release-build devopsdaruma 0.0.0 --trial` |
+| Zen Toolbox | `zen-toolbox-app` | `zen-toolbox` | `cargo run -p zen-toolbox-app` | `cargo xtask release-build toolbox 0.0.0 --trial` |
+| Zen CLI | `zen-cli` | `zen-cli` | `cargo run -p zen-cli -- --help` | none: every IDE's package carries it, as `zen` |
+
+## Run from source
+
+`cargo run -p <package>` builds a debug program in `target/debug/` and starts it; arguments after
+`--` go to the program, for example a project folder. `cargo build --release -p <package>` builds an
+optimised one in `target/release/<program>`, and `cargo run --release -p <package>` starts it.
+
+Start it with a throwaway data folder, so that it does not use, or hand your project to, an IDE you
+already run ([ADR-0111](adr/0111-hand-files-to-the-running-ide.md)):
+
+```sh
+ZEN_DATA_DIR=$(mktemp -d) cargo run --release -p go-garden -- path/to/project
+```
+
+A program started this way:
+
+- reports the version `0.0.0`; set `ZEN_BUILD_VERSION` while building to give it another;
+- has no bundled plug-ins: no `Resources/plugins` sits next to `target/`, so every plug-in comes
+  from the catalog. `cargo xtask bundle-plugins <product> <folder>` builds a product's bundle for
+  the WebAssembly target and lays it out as a release does, and `ZEN_BUNDLED_PLUGINS=<folder>` points
+  the IDE at it ([plugins.md](plugins.md));
+- does not update itself: an IDE offers an update only for the copy Zen Toolbox installed;
+- still reads the release list and the plug-in catalog from `ide.ifzenelse.space` at start, as a
+  released IDE does ([Privacy](https://ide.ifzenelse.space/privacy/)); `ZEN_RELEASES=none` and
+  `ZEN_PLUGINS_CATALOG=none` turn that off;
+- is not signed: on macOS the linker signs it ad hoc, which is enough to run it on the Mac that
+  built it.
+
+`ZEN_UI_SCREENSHOT=<file.png>` makes the program draw its window once, write it to the file and quit;
+`ZEN_UI_SCREENSHOT_DELAY=<seconds>` waits longer first. It is how to check a build without leaving a
+window open.
+
+## Package a product
+
+```sh
+cargo xtask release-build <product> <version> --trial [--platform macos|linux|windows|all] [--out <dir>]
+```
+
+builds one IDE or Zen Toolbox with the same build, bundled plug-ins, licence notices and packing as
+a release, without the release's checks (the source check, the gate, the version against the
+published releases, the release notes) and without signing or publishing anything: `build.json`
+records the gate as `skipped`, so `release-publish` refuses the folder
+([releasing.md](releasing.md#two-steps-build-then-publish-on-a-maintainers-machine)). The version is any version such as `0.0.0`;
+without `--out` the folder is `target/release-build/trial-<version>/`. What it holds:
+
+- **macOS** (the default platform, on a Mac): the application as `<product>-<version>-macos-aarch64.tar.gz`
+  (`GoGarden.app` inside, signed ad hoc) and `build.json`; for Zen Toolbox also the disk image.
+- **Linux:** `<product>-<version>-linux-x86_64.tar.gz` and the Debian package
+  `<product>_<version>_amd64.deb`.
+- **Windows:** `<Name>-<version>-windows-x86_64.zip`, with `bin\<program>.exe`.
+
+The Linux and Windows packages are cross-built, on a Mac or on Linux, as the release does
+([ADR-0150](adr/0150-linux-and-windows-builds-on-the-mac-runner.md)):
+
+- **Linux:** `cargo install --locked cargo-zigbuild` and Zig (`brew install zig` on a Mac; CI
+  installs the `ziglang` Python package), and `rustup target add x86_64-unknown-linux-gnu`. Zig links
+  against an older glibc, so the programs run on Ubuntu 22.04 and later.
+- **Windows:** MinGW-w64 (`brew install mingw-w64`, or `sudo apt install gcc-mingw-w64-x86-64
+  mingw-w64-x86-64-dev`) and `rustup target add x86_64-pc-windows-gnu`.
+
+### Windows
+
+The project builds its Windows programs by cross-compiling, above; CI and the release do the same.
+Building natively on Windows with the `x86_64-pc-windows-gnu` or `-msvc` toolchain is not checked
+anywhere, so it may or may not work.
+
+## How long, and how much space
+
+On a Mac with Apple M5 (10 cores) and `CARGO_BUILD_JOBS=6`, from an empty `target/`:
+
+| Command | Time | `target/` afterwards |
+|---|---|---|
+| `cargo build --release -p go-garden` | 12 min 27 s | 2.6 GB; the program is 119 MB |
+| then `cargo xtask release-build gogarden 0.0.0 --trial` | 4 min 28 s: the bundled plug-ins, the licence notices and the packing; the program was built already | 3.1 GB; the archive is 73 MB, with its bundled plug-ins |
+
+Each IDE shares most of the build with the others, so a second one takes a fraction of the first.
+A debug build (`cargo run`) compiles faster and takes more space; the whole workspace with its tests
+takes several times more.
+
+## Checks
+
+```sh
+cargo xtask ci --skip test   # format, Clippy, layers, comments, legal, translations, changelogs, deny, WebAssembly
+cargo test -p <package>      # the tests of one crate
+cargo xtask ci               # everything, as CI runs it
+```
+
+The steps and what each checks are in [development.md](development.md#the-quality-gate).

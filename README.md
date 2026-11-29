@@ -87,6 +87,7 @@ xtask/             build automation and architectural checks
 ## Documentation
 
 - [docs/README.md](docs/README.md): the documentation index.
+- [docs/building.md](docs/building.md): build, run and package every IDE and Zen Toolbox from source.
 - [docs/architecture.md](docs/architecture.md): how the platform is put together.
 - [docs/adr/](docs/adr/): every architectural decision, with its reasons.
 - [ROADMAP.md](ROADMAP.md): what comes next.

@@ -6,6 +6,7 @@
 - [../AGENTS.md](../AGENTS.md): rules and orientation for AI agents and new contributors.
 - [../ROADMAP.md](../ROADMAP.md): phases and milestones.
 - [development.md](development.md): toolchain setup and everyday commands.
+- [building.md](building.md): build, run and package every IDE, Zen Toolbox and the command-line tool from source.
 
 ## Design
 

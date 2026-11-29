@@ -49,7 +49,8 @@ can be agreed before you invest time.
    changed. The full gate, `cargo xtask ci` (formatting, Clippy, tests, the layering check,
    translations, changelogs, the licence and advisory check, and the WebAssembly build of the core),
    runs in CI on your pull request, which merges only once it is green. Setup, including the one extra tool it
-   needs, is in [docs/development.md](docs/development.md). A change adds its release notes as a
+   needs, is in [docs/development.md](docs/development.md); how to build, run and package each product
+   from source is in [docs/building.md](docs/building.md). A change adds its release notes as a
    file of its own, `changelog/unreleased/<name>.md` ([changelog/unreleased/](changelog/unreleased/README.md)):
    never edit `CHANGELOG.md` or the top of a product's changelog, which is a release that is out. A
    plug-in's new version adds its section to `changelog/plugins/<id>.md`. A new ADR takes the

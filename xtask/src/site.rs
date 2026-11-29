@@ -370,6 +370,23 @@ mod tests {
     }
 
     #[test]
+    fn the_build_page_lists_every_released_ide_with_its_package_and_program() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let page = std::fs::read_to_string(root.join("docs/building.md")).unwrap();
+        for (id, name, folder) in crate::release::IDES {
+            let manifest = std::fs::read_to_string(root.join("apps").join(folder).join("Cargo.toml")).unwrap();
+            assert!(manifest.contains(&format!("name = \"{folder}\"")), "apps/{folder} is the package {folder}");
+            assert!(manifest.contains(&format!("name = \"{id}\"")), "apps/{folder} builds the program {id}");
+            let row = format!(
+                "| {name} | `{folder}` | `{id}` | `cargo run -p {folder}` | `cargo xtask release-build {id} 0.0.0 --trial` |"
+            );
+            assert!(page.contains(&row), "docs/building.md: {row}");
+        }
+        let rows = page.lines().filter(|line| line.contains("| `cargo run -p ")).count();
+        assert_eq!(rows, crate::release::IDES.len() + 2, "the IDEs, Zen Toolbox and Zen CLI, nothing else");
+    }
+
+    #[test]
     fn a_chapter_uses_the_shared_stylesheet_and_links_its_neighbours() {
         let pages = [sample("one", "One"), sample("two", "Two"), sample("three", "Three")];
         let html = layout(&pages, Some(1), "<h1>Two</h1>");
