@@ -7,6 +7,10 @@ pub(crate) enum Host {
 
 pub(crate) const RELEASE_BRANCH: &str = "release";
 
+pub(crate) const SITE_BRANCH: &str = "main";
+
+pub(crate) const SITE_WORKFLOW: &str = ".github/workflows/site.yml";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Ci {
     pub(crate) host: Host,
@@ -16,6 +20,8 @@ pub(crate) struct Ci {
     run: Option<String>,
     protected: bool,
     pull_request: bool,
+    event: Option<String>,
+    workflow: Option<String>,
 }
 
 const MARKERS: [&str; 2] = ["CI", "CONTINUOUS_INTEGRATION"];
@@ -46,6 +52,8 @@ impl Ci {
                     run: value("GITHUB_RUN_ID"),
                     protected: on("GITHUB_REF_PROTECTED") && !pull_request,
                     pull_request,
+                    event: value("GITHUB_EVENT_NAME"),
+                    workflow: value("GITHUB_WORKFLOW_REF"),
                 }
             }
             (false, false) if !marked => Self::none(),
@@ -62,6 +70,8 @@ impl Ci {
             run: None,
             protected: false,
             pull_request: false,
+            event: None,
+            workflow: None,
         }
     }
 
@@ -75,6 +85,45 @@ impl Ci {
 
     fn on_release_branch(&self) -> bool {
         !self.pull_request && self.branch.as_deref() == Some(RELEASE_BRANCH)
+    }
+
+    fn in_site_workflow(&self) -> bool {
+        let reference = format!("refs/heads/{SITE_BRANCH}");
+        let workflow = format!("/{SITE_WORKFLOW}@{reference}");
+        !self.pull_request
+            && self.branch.as_deref() == Some(SITE_BRANCH)
+            && self.reference == reference
+            && self.event.as_deref() == Some("workflow_dispatch")
+            && self.workflow.as_deref().is_some_and(|name| name.ends_with(&workflow))
+    }
+
+    pub(crate) fn site_problem(&self) -> Option<String> {
+        let refused = "nothing was staged or made live";
+        match self.host {
+            Host::None => None,
+            Host::Github if self.pull_request => Some(format!(
+                "the website's upload token is never used by a pull request's workflow (ADR-0303); {refused}"
+            )),
+            Host::Github if !self.in_site_workflow() => Some(format!(
+                "the website is published only by the workflow `{SITE_WORKFLOW}` started by hand on the branch \
+                 `{SITE_BRANCH}` (ADR-0303): this run's ref is {}, its event {}, its workflow {}; {refused}",
+                self.ref_shown(),
+                self.event.as_deref().unwrap_or("unknown"),
+                self.workflow.as_deref().unwrap_or("unknown")
+            )),
+            Host::Github if !self.protected => Some(format!(
+                "the website is published only from the protected branch `{SITE_BRANCH}` (ADR-0303): this run's ref \
+                 is not protected (GITHUB_REF_PROTECTED is not true); {refused}"
+            )),
+            Host::Github if self.commit.is_none() => {
+                Some(format!("this run does not say its commit (GITHUB_SHA is not set); {refused}"))
+            }
+            Host::Github => None,
+            Host::Unknown => Some(format!(
+                "the website is published only from a maintainer's machine or from GitHub Actions: this is a CI of \
+                 another kind; {refused}"
+            )),
+        }
     }
 
     fn ref_shown(&self) -> &str {
@@ -276,6 +325,71 @@ mod tests {
                 assert!(refused.contains("pull request") && refused.contains("nothing was signed"), "{refused}");
                 assert!(run.release_problem(None).is_some());
             }
+        }
+    }
+
+    fn site_run(reference: &str, name: &str, protected: &str, event: &str, workflow: &str) -> Ci {
+        ci(&[
+            ("CI", "true"),
+            ("GITHUB_ACTIONS", "true"),
+            ("GITHUB_REF", reference),
+            ("GITHUB_REF_TYPE", "branch"),
+            ("GITHUB_REF_NAME", name),
+            ("GITHUB_REF_PROTECTED", protected),
+            ("GITHUB_EVENT_NAME", event),
+            ("GITHUB_WORKFLOW_REF", workflow),
+            ("GITHUB_RUN_ID", "9001"),
+            ("GITHUB_SHA", "c0ffee"),
+        ])
+    }
+
+    const SITE: &str = "ifZenElse-team/zen-ide/.github/workflows/site.yml@refs/heads/main";
+
+    #[test]
+    fn only_the_site_workflow_started_by_hand_on_the_protected_main_publishes_the_website() {
+        let run = site_run("refs/heads/main", "main", "true", "workflow_dispatch", SITE);
+        assert_eq!(run.site_problem(), None);
+        assert!(run.secrets_problem().is_some(), "the signing key's rule is not widened by the website's");
+        assert!(run.release_problem(None).is_some(), "a website run never releases");
+        assert_eq!(Ci::none().site_problem(), None, "a maintainer's machine");
+    }
+
+    #[test]
+    fn the_website_is_refused_to_other_refs_events_workflows_and_pull_requests() {
+        let refused = [
+            site_run("refs/heads/main", "main", "false", "workflow_dispatch", SITE),
+            site_run("refs/heads/main", "main", "true", "push", SITE),
+            site_run("refs/heads/main", "main", "true", "schedule", SITE),
+            site_run("refs/heads/main", "main", "true", "pull_request", SITE),
+            site_run("refs/pull/7/merge", "main", "true", "pull_request_target", SITE),
+            site_run("refs/heads/release", "release", "true", "workflow_dispatch", SITE),
+            site_run("refs/heads/feature", "feature", "true", "workflow_dispatch", SITE),
+            site_run("refs/tags/main", "main", "true", "workflow_dispatch", SITE),
+            site_run(
+                "refs/heads/main",
+                "main",
+                "true",
+                "workflow_dispatch",
+                "ifZenElse-team/zen-ide/.github/workflows/release.yml@refs/heads/main",
+            ),
+            site_run(
+                "refs/heads/main",
+                "main",
+                "true",
+                "workflow_dispatch",
+                "ifZenElse-team/zen-ide/.github/workflows/site.yml@refs/heads/feature",
+            ),
+            site_run("refs/heads/main", "main", "true", "workflow_dispatch", ""),
+            site_run("refs/heads/main", "release", "true", "workflow_dispatch", SITE),
+        ];
+        for run in refused {
+            let problem = run.site_problem().unwrap_or_else(|| panic!("{run:?}"));
+            assert!(problem.contains("nothing was staged"), "{problem}");
+        }
+        let release = release("true", "push");
+        assert!(release.site_problem().is_some(), "a release's run never uses the website's path");
+        for variables in [&[("CI", "true")][..], &[("GITLAB_CI", "true"), ("GITHUB_ACTIONS", "true")]] {
+            assert!(ci(variables).site_problem().unwrap().contains("another kind"), "{variables:?}");
         }
     }
 

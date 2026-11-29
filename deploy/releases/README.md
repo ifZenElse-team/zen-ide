@@ -28,7 +28,13 @@ Zen Toolbox first (the command; on Windows `Zen-Toolbox-<version>-windows-x86_64
 archive on macOS, `<id>_<version>_amd64.deb` and the archive on Linux,
 `<Name>-<version>-windows-x86_64.zip` on Windows, all uploaded next to the artifacts. No IDE is named
 in the HTML; a test in `xtask/src/site.rs` keeps it so. Without JavaScript the commands are shown for every system and the
-download buttons are hidden. Edit `site/` to change it; the next release brings it.
+download buttons are hidden. Edit `site/` to change it; the workflow Site publishes it on its own
+with one approval, and the next release brings it too
+([ADR-0303](../../docs/adr/0303-the-website-has-its-own-publishing-path.md),
+[docs/releasing.md](../../docs/releasing.md#publishing-only-the-website)). Every website made live
+carries `site.json`, the commit it was built from (`/site.json`, and
+`/releases/staged-site/current/site.json` from the server itself); neither path makes an older
+website live over a newer one.
 
 ## Limits and integrity
 
@@ -52,7 +58,7 @@ download buttons are hidden. Edit `site/` to change it; the next release brings 
 |---|---|---|
 | Signing secret key | `~/.config/zen-ide/publisher.key` | Only into the protected, masked CI variable `ZEN_PUBLISHER_KEY` of the `release` environment (ADR-0171). Back it up offline; losing it means re-keying every Toolbox |
 | Signing public key | `~/.config/zen-ide/publisher.pub`, compiled into Zen Toolbox, server `.env` | Yes, it is public |
-| Upload token | `~/.config/zen-ide/releases.env`, server `/srv/zen-releases/.env` | To the server, and into the protected, masked CI variable `ZEN_RELEASES_TOKEN` |
+| Upload token | `~/.config/zen-ide/releases.env`, server `/srv/zen-releases/.env` | To the server, and into the secret `ZEN_RELEASES_TOKEN` of the environments `release` and `site` (ADR-0303); the server has one token, which can stage and make live any stage |
 
 Create the key and token once: `zen-releases keygen --out ~/.config/zen-ide/publisher.key` (writes
 the secret key and prints the public key into `publisher.pub`), and a random token in
@@ -66,7 +72,10 @@ workspace, build the guide with `cargo xtask site-docs`, start `compose.yaml` wi
 `.env` (the public key, the upload token and `ZEN_SITE_ADDRESS`), and check
 `/api/v1/health`. Data survives redeployments. A release from the workflow needs no deployment: it
 stages the website through the server's token API and the approval of its job `live` makes it live (`site/current` in the
-data folder, which Caddy serves read-only at `/srv/site-live`).
+data folder, which Caddy serves read-only at `/srv/site-live`). The workflow Site does the same with a
+stage that holds only a website: the server switches only what a stage holds, so the manifest, the
+catalog and the changelogs stay as they are. The website of every stage stays in `site/<stage>`; the
+link `site/current` names the live one.
 
 ## Domain and HTTPS
 

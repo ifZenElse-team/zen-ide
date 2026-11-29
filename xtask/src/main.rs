@@ -26,6 +26,7 @@ mod release_ci;
 mod release_flow;
 mod release_parts;
 mod site;
+mod site_publish;
 mod spelling;
 mod unreleased;
 mod windows;
@@ -73,6 +74,10 @@ const TASKS: &[(&str, &str)] = &[
     (
         "release-ci",
         "The release from the branch `release` at the calendar's next version (ADR-0300, ADR-0301): release-ci plan | matrix | gate | part | join | stage | verify | notes | live [v<YY.M.N>]; matrix, gate, part and join build it in several jobs, stage signs and stages it, live makes it public, notes writes the GitHub release's text; plan, matrix, part and join take --dry-run; credentials checks the key and the token",
+    ),
+    (
+        "site-ci",
+        "Publish only the website, without a release (ADR-0303): site-ci build | stage | live; build assembles the website of this commit of main as a release does, stage uploads it into a stage of its own and checks every file, live makes that stage live; never with the signing key",
     ),
     (
         "release-notes-sync",
@@ -138,6 +143,7 @@ fn main() -> ExitCode {
         Some("release-build") => report(release_flow::build_command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("release-publish") => report(release_flow::publish_command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("release-ci") => report(release_ci::command(&std::env::args().skip(2).collect::<Vec<_>>())),
+        Some("site-ci") => report(site_publish::command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("dev-publish") => report(dev::publish_command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some(unknown) => {
             eprintln!("error: unknown task `{unknown}`\n");

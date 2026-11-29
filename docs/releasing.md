@@ -1,9 +1,10 @@
 # Releasing
 
-> **Last updated:** 2026-11-28 · **Decisions:** [ADR-0020](adr/0020-release-server.md),
+> **Last updated:** 2026-11-29 · **Decisions:** [ADR-0020](adr/0020-release-server.md),
 > [ADR-0022](adr/0022-toolbox-updates-itself.md), [ADR-0146](adr/0146-one-calendar-version-for-every-ide-and-release-channels.md),
 > [ADR-0171](adr/0171-releases-from-a-protected-tag-through-gitlab.md), [ADR-0188](adr/0188-release-notes-and-decision-records-in-files-of-their-own.md),
-> [ADR-0300](adr/0300-releases-from-github.md), [ADR-0301](adr/0301-releases-start-from-a-release-branch.md)
+> [ADR-0300](adr/0300-releases-from-github.md), [ADR-0301](adr/0301-releases-start-from-a-release-branch.md),
+> [ADR-0303](adr/0303-the-website-has-its-own-publishing-path.md)
 
 > **Releases are made by the maintainers.** This page documents their tooling: the release
 > workflow runs on GitHub-hosted runners, with the signing key and the release server's token held
@@ -150,10 +151,10 @@ the calendar's next).
 
 | Job | Runner | Secrets | Token | What it does |
 |---|---|---|---|---|
-| `stage` | Linux | the environment `release` | read | After the first approval: checks that the secrets are set (above); compiles `xtask` and `zen-releases` without the secrets; then one step with them runs `cargo xtask release-ci stage v<version>`: refuses a build of another commit than the run's, a run whose commit `release` no longer points at, and a version published already; uploads every file (stored, listed nowhere), signs and stages the manifest, the catalog, the changelogs and the website under `v<version>-p<run id>`. Its record is the artefact `stage` |
+| `stage` | Linux | the environment `release` | read | After the first approval: checks that the secrets are set (above); compiles `xtask` and `zen-releases` without the secrets; then one step with them runs `cargo xtask release-ci stage v<version>`: refuses a build of another commit than the run's, a run whose commit `release` no longer points at, and a version published already; uploads every file (stored, listed nowhere), signs and stages the manifest, the catalog, the changelogs and the website under `v<version>-p<run id>`; the website only when the live one (`site.json`) is not of a newer commit, else the live one stays (ADR-0303). Its record is the artefact `stage` |
 | `verify` | macOS | none | read | `cargo xtask release-ci verify`: every staged file downloaded from its public address and compared with the build, `codesign --verify` for each macOS application, the staged documents and website. Its checks are the artefact `verify` |
 | `draft` | Linux | none | `contents: write` | `cargo xtask release-ci notes` writes the release's text (each product's notes, a link to every file with its SHA-256, what was checked); `gh release create --draft --target <commit>` makes the draft release `v<version>` for the released commit, or rewrites the draft an earlier attempt made. A draft creates no tag |
-| `live` | Linux | the environment `release` | read | After the second approval, once the secrets are checked as in `stage`: `cargo xtask release-ci live`, which refuses as `stage` does when `release` has moved, then makes the stage live in one request |
+| `live` | Linux | the environment `release` | read | After the second approval, once the secrets are checked as in `stage`: `cargo xtask release-ci live`, which refuses as `stage` does when `release` has moved, and when a newer website went live after the stage was made (ADR-0303), then makes the stage live in one request |
 | `publish` | Linux | none | `contents: write` | Creates the tag `v<version>` on the released commit (or finds it there already; a tag on another commit stops it), then publishes the draft as the latest release |
 
 So the button is the approval of `live`: Actions → the run → **Review deployments** → `release` →
@@ -195,6 +196,11 @@ The owner keeps these, under Settings:
   `publish` job can create the tag with the workflow's token (ADR-0301, decision 10). A release tag
   can then be created by anyone with write access, but never moved or deleted, and it starts
   nothing; `publish` refuses a tag that is not on the released commit.
+- **The environment `site`** (Environments → New environment → `site`), for the website's own
+  path (below): **Required reviewers**, the owner; **Deployment branches and tags**: Selected
+  branches and tags, the branch `main` only; the secret `ZEN_RELEASES_TOKEN` and the variable
+  `ZEN_RELEASES_SERVER`, the same values as in `release`. Never the secret `ZEN_PUBLISHER_KEY`:
+  the jobs of the workflow Site fail when they can read it.
 - **The variable `ZEN_RELEASE_FROM_GITHUB`** (Secrets and variables → Actions → Variables) is not
   read any more; delete it.
 
@@ -215,9 +221,63 @@ It downloads the run's artefact `release` with `gh run download` (the GitHub CLI
 `<target>/release-fetch/run-<id>/`), and publishes each group of `release-plan.json` as
 `release-publish --from` does: every file checked against `build.json`, the commit on `origin/main`
 with the recorded tree, the gate passed, every IDE for every platform or none. `--from <dir>` takes
-such a folder too. The website is not part of this path; it goes live with a staged release or
-with a deployment of the release server. Neither creates a tag: create it on the released commit by
+such a folder too. The website is not part of this path; it goes live with a staged release, with
+the workflow Site (below) or with a deployment of the release server. Neither creates a tag: create it on the released commit by
 hand (`git push origin <commit>:refs/tags/v<version>`) after the release is live.
+
+## Publishing only the website
+
+The website and its guide go live without a release through the workflow **Site**
+(`.github/workflows/site.yml`, [ADR-0303](adr/0303-the-website-has-its-own-publishing-path.md)):
+the website of the commit of `main` it runs on, with one approval, leaving the manifest, the
+plug-in catalog, the changelogs and every artifact as they are.
+
+1. Merge the change of `deploy/releases/site/`, `docs/guide/` or `xtask/src/site.rs` into `main`.
+2. Actions → **Site** → Run workflow, from the branch `main` (or
+   `gh workflow run site.yml --repo ifZenElse-team/zen-ide --ref main`). It starts only by hand.
+3. The job `build` (no secret) runs the website's tests and assembles the website as a release does
+   (`deploy/releases/site` and `cargo xtask site-docs`, plus `site.json` naming the commit). Its
+   summary says how many files; to look at the website before approving, download the run's
+   artefact `site` and open `site/index.html`.
+4. Approve the job `live` (Review deployments → `site` → Approve). It stages the website under
+   `site-<commit>-p<run>-<attempt>`, downloads every staged file and compares it with the build,
+   makes the stage live with `zen-releases release-site` and checks that
+   `/releases/staged-site/current/site.json` names the commit. Look at
+   `https://ide.ifzenelse.space/` (served with `max-age=300`: up to five minutes).
+
+With the input **preview** checked, the job `stage` runs first in the same environment and its
+summary links the staged website at its public address
+(`https://ide.ifzenelse.space/releases/staged-site/<stage>/index.html`); the run then asks for two
+approvals, before staging and before the switch.
+
+| Job | Secrets | Token | What it does |
+|---|---|---|---|
+| `build` | none | `contents: read`, `actions: read` | `cargo test -p xtask -- site`, then `cargo xtask site-ci build`: refuses a run that is not of this workflow started by hand on the protected `main`, a commit not on `origin/main`, an environment `site` without required reviewers or allowing more than `main`, and a release that is running; keeps the website as the artefact `site` |
+| `stage` (with `preview`) | the environment `site` | read | `cargo xtask site-ci stage`: the checks of `build` again, refuses a website older than the live one, stages it, checks every staged file; its record is the artefact `site-stage` |
+| `live` | the environment `site` | read | `cargo xtask site-ci live`: stages as `stage` does when `stage` did not run, checks again, then makes only the website live |
+
+What keeps it a website's publish: the environment `site` holds no signing key and the first step
+of `stage` and `live` fails if one reaches the job; `cargo xtask site-ci` refuses `ZEN_PUBLISHER_KEY`
+and runs only `zen-releases stage-site` and `zen-releases release-site`; `release-site` makes live
+only a stage named `site-<...>` that the server reports as holding a website and no manifest,
+catalog or changelogs. The server itself accepts no manifest or catalog that the signing key did not
+sign. It has one upload token, the same as the release's, which could do more than a website's
+publish does (ADR-0303, decision 10).
+
+**A release and the website.** Every website carries `site.json`, the commit it was built from. A
+release whose commit is older than the live website's stages no website and keeps the live one (its
+summary and `verify` say so); a website's publish refuses a commit older than the live website's,
+and waits while a release runs. Neither rolls the website back.
+
+**Going back.** Revert the change on `main` (a pull request) and run Site again: the revert is
+newer, so it is published. In an emergency the owner can also, on the host, point the link at the
+website of an earlier stage, which the server keeps (`ln -sfn <stage> site/current.new && mv -T
+site/current.new site/current` in the data folder `/srv/zen-releases/data`, as the server's user);
+the next publish replaces it.
+
+**On a maintainer's machine**, from a clean checkout of a commit of `origin/main`:
+`cargo xtask site-ci build` then `cargo xtask site-ci live`, with `releases.env` (never
+`publisher.key`).
 
 ## On a maintainer's machine (the fallback)
 
@@ -529,7 +589,8 @@ Mac; Docker is needed only for Linux and Windows.
    ```
 
 8. **The website:** a release from the workflow brings the website and the guide of its commit,
-   live with the second approval; look at `https://ide.ifzenelse.space/`. Deploying the release server
+   live with the second approval, unless the live website (published by the workflow Site) is of a
+   newer commit, which then stays; look at `https://ide.ifzenelse.space/`. Deploying the release server
    brings its own code, and the website for a release made by hand.
 
 If publishing fails on the network before anything is sent (for example "cannot fetch the

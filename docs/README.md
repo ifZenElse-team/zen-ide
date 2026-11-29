@@ -12,7 +12,7 @@
 
 - [architecture.md](architecture.md): the platform's layers, crates and key concepts.
 - [naming.md](naming.md): product, crate, binary and command names, and the third-party trademarks they respect.
-- [releasing.md](releasing.md): versions, release notes, and how to release the products and plug-ins.
+- [releasing.md](releasing.md): versions, release notes, how to release the products and plug-ins, and how to publish only the website.
 - [licences.md](licences.md): the third-party notices in every release artefact, how `cargo xtask notices` makes them, and what is downloaded at run time instead.
 - [network.md](network.md): no telemetry, and every network call the IDEs and Zen Toolbox make, with its code and the setting that turns it off (the website's privacy page says the same).
 - [guide/](guide/README.md): the user guide, published as the documentation on the website.
@@ -340,6 +340,7 @@ ADR-0179 as it stood then; the gate refuses two records under one number.
 | [0300](adr/0300-releases-from-github.md) | Releases from GitHub | Accepted; the tag that starts a release superseded by [ADR-0301](adr/0301-releases-start-from-a-release-branch.md) |
 | [0301](adr/0301-releases-start-from-a-release-branch.md) | Releases start from a `release` branch; the tag records a finished release | Accepted (the owner, 2026-11-28) |
 | [0302](adr/0302-the-website-as-the-front-door.md) | The website is the public front door: one purpose, one stylesheet, no mascot | Accepted (the owner, 2026-11-29) |
+| [0303](adr/0303-the-website-has-its-own-publishing-path.md) | The website has its own publishing path, with one approval | Accepted (the owner, 2026-11-29) |
 
 ## Open questions
 
