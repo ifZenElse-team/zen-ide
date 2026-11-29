@@ -161,9 +161,13 @@ fn wix(work: &Path) -> Result<PathBuf, String> {
     }
     let tools = work.join(format!("wix-{WIX_VERSION}"));
     let program = tools.join("wix.exe");
-    if program.is_file() {
+    let works = Command::new(&program).arg("--version").output().is_ok_and(|output| {
+        output.status.success() && String::from_utf8_lossy(&output.stdout).trim().starts_with(WIX_VERSION)
+    });
+    if works {
         return Ok(program);
     }
+    let _ = std::fs::remove_dir_all(&tools);
     let feed = work.join("wix-feed");
     std::fs::create_dir_all(&feed).map_err(|error| error.to_string())?;
     let package = feed.join(format!("wix.{WIX_VERSION}.nupkg"));
