@@ -1,6 +1,6 @@
 [package]
 name = "zen-net"
-description = "Zen Platform, layer L1: one proxy setting and the HTTP agent every network request of the IDE is built from."
+description = "Zen Platform, layer L1: one proxy setting, the HTTP agent every network request of the IDE is built from, and the running product's name and version."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

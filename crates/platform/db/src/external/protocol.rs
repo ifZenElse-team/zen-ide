@@ -27,7 +27,7 @@ pub const UNKNOWN_CURSOR: i64 = -32012;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientInfo {
-    /// The product's name (`Zen GoGarden`).
+    /// The product's name (`GoGarden`).
     pub name: String,
     /// Its version.
     pub version: String,

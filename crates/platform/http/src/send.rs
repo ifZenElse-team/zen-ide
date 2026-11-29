@@ -88,7 +88,7 @@ fn exchange(
             .max_redirects(0)
             .timeout_global(Some(timeout))
             .timeout_connect(Some(CONNECT_TIMEOUT.min(timeout)))
-            .user_agent(concat!("ZenIDE-HttpClient/", env!("CARGO_PKG_VERSION"))),
+            .user_agent(zen_net::product().user_agent("ZenIDE-HttpClient")),
     );
     let mut builder = ureq::http::Request::builder().method(method.clone()).uri(url);
     for (name, value) in headers {
@@ -193,6 +193,15 @@ mod tests {
         assert_eq!(seen[1].header("x-trace"), Some("abc"));
         assert_eq!(seen[1].header("content-length"), Some("14"));
         assert_eq!(seen[2].method, "DELETE");
+    }
+
+    #[test]
+    fn the_user_agent_names_the_running_product_and_its_version() {
+        zen_net::set_product("GoGarden", "26.11.11");
+        let server = TestServer::start(vec![TestServer::json(200, "{}")]);
+        send(&prepared("GET", server.url("/"), &[], None), Duration::from_secs(5)).unwrap();
+        let seen = server.finish();
+        assert_eq!(seen[0].header("user-agent"), Some("ZenIDE-HttpClient/26.11.11 (GoGarden)"));
     }
 
     #[test]
