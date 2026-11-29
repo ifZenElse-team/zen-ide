@@ -526,6 +526,7 @@ h1, h2, h3, h4 { color: var(--text); margin: 0; font-weight: 700; }
 .pane .alt p { margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--text-2); }
 .pane .alt .downloads { justify-content: flex-start; margin: 0.75rem 0 0; }
 .pane .meta { margin: 0.625rem 0 0; min-height: 1.4em; font-size: 0.875rem; color: var(--text-2); }
+.pane .meta.preview { min-height: 0; overflow-wrap: anywhere; }
 .pane ol { margin: 1rem 0 0; padding-left: 1.25rem; max-width: var(--measure); }
 .pane ol li { margin: 0.375rem 0; }
 @media (prefers-contrast: more) {

@@ -397,6 +397,51 @@ mod tests {
     }
 
     #[test]
+    fn every_pane_may_show_a_preview_download_from_the_data_file_and_none_is_typed_in() {
+        let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("../deploy/releases/site");
+        let html = std::fs::read_to_string(site.join("index.html")).unwrap();
+        for pane in ["macos", "linux", "windows"] {
+            assert!(
+                html.contains(&format!(
+                    "<p class=\"meta preview\" data-block=\"preview\" id=\"preview-{pane}\" hidden></p>"
+                )),
+                "{pane}: an empty, hidden preview block that only the data file fills"
+            );
+        }
+        assert!(html.contains("fetch(\"/previews.json\""));
+        assert!(!html.contains(".msi"), "the page names no installer of its own");
+        let data: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(site.join("previews.json")).unwrap()).unwrap();
+        for entry in data["previews"].as_array().unwrap() {
+            assert_eq!(crate::msi::preview_problem(entry), None, "{entry}");
+        }
+    }
+
+    #[test]
+    fn a_preview_entry_is_checked() {
+        let good = serde_json::json!({
+            "product": "toolbox", "platform": "windows-x86_64", "version": "0.3.18",
+            "tag": "toolbox-windows-preview-0.3.18", "label": "Installer (preview, unsigned)",
+            "file": "Zen-Toolbox-0.3.18-windows-x86_64.msi",
+            "url": "https://github.com/ifZenElse-team/zen-ide/releases/download/toolbox-windows-preview-0.3.18/Zen-Toolbox-0.3.18-windows-x86_64.msi",
+            "sha256": "f30ef0c74e2a986126539c5780be93ac24e8136eaf723b1937b26272703ae173",
+            "note": "It installs for your user."
+        });
+        assert_eq!(crate::msi::preview_problem(&good), None);
+        for (field, value) in [
+            ("url", "https://example.com/Zen-Toolbox-0.3.18-windows-x86_64.msi"),
+            ("tag", "v0.3.18"),
+            ("label", "Installer"),
+            ("sha256", "abc"),
+            ("product", "gogarden"),
+        ] {
+            let mut bad = good.clone();
+            bad[field] = serde_json::Value::from(value);
+            assert!(crate::msi::preview_problem(&bad).is_some(), "{field}");
+        }
+    }
+
+    #[test]
     fn the_build_page_lists_every_released_ide_with_its_package_and_program() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let page = std::fs::read_to_string(root.join("docs/building.md")).unwrap();

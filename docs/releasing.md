@@ -515,6 +515,32 @@ maintainer's machine.
 The packages are built and checked on macOS and in a clean Ubuntu container (the checklist below),
 not yet run on a real Ubuntu desktop or on Windows, and not signed.
 
+## Zen Toolbox's Windows installer (a preview)
+
+Zen Toolbox for Windows is also offered as a per-user installer, built natively on a Windows runner
+and unsigned, at the version the manifest already lists for Windows; it is not a release: no
+version changes, and the manifest and Zen Toolbox's updater do not see it
+([ADR-0304](adr/0304-a-native-windows-build-and-installer-of-zen-toolbox.md)). After a new Zen
+Toolbox is released for Windows, or when the owner asks:
+
+1. Actions → **Windows (native)** → Run workflow, from the branch `main`, with **publish** checked
+   (`gh workflow run windows.yml --repo ifZenElse-team/zen-ide --ref main -f publish=true`). The job
+   `installer` builds the installer of the newest Zen Toolbox the release list has for Windows
+   (`cargo xtask windows-installer build`), installs, starts, upgrades and uninstalls it on the
+   runner (`windows-installer check`) and keeps it as the artefact `toolbox-windows-installer`. The
+   job `publish` (only on `main`, `contents: write`, no secret, no environment) creates the GitHub
+   pre-release `toolbox-windows-preview-<version>` with the `.msi` and its `.sha256`, and fails if
+   that pre-release exists already. It is never a tag `v*`.
+2. Write the website's entry from the published `.sha256`:
+   `gh release download toolbox-windows-preview-<version> --repo ifZenElse-team/zen-ide -p '*.sha256'`
+   then `cargo xtask windows-installer preview <version> Zen-Toolbox-<version>-windows-x86_64.msi.sha256`,
+   which writes `deploy/releases/site/previews.json`; merge that in a pull request.
+3. Publish the website (above, "Publishing only the website"). The Windows pane shows "Installer
+   (preview, unsigned)" with the file and its SHA-256 next to the zip.
+
+To withdraw it, remove the entry from `previews.json` and publish the website; then delete the
+pre-release and its tag on GitHub.
+
 ## Releasing: the checklist
 
 Every release is for macOS and is checked before it is announced; Linux and Windows builds are

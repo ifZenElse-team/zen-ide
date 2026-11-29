@@ -168,6 +168,7 @@
             </ol>
             <p class="first-launch" data-block="first-launch">The apps are not notarised yet, so macOS blocks the first launch of a downloaded app: right-click it in Applications and choose <kbd>Open</kbd>. What the command installs is not blocked.</p>
             <p class="meta" data-block="toolbox-files" id="meta-macos"></p>
+            <p class="meta preview" data-block="preview" id="preview-macos" hidden></p>
             <div class="alt" data-block="direct">
               <h4 class="label">Or download an IDE without Zen Toolbox</h4>
               <p>An IDE downloaded this way does not update itself: download the next version the same way, or install the IDE from Zen Toolbox.</p>
@@ -194,6 +195,7 @@
             </ol>
             <p class="first-launch" data-block="first-launch">Linux asks nothing on the first launch. A Debian package installs for every user: <code>sudo apt install ./&lt;file&gt;.deb</code>, and a newer one the same way.</p>
             <p class="meta" data-block="toolbox-files" id="meta-linux"></p>
+            <p class="meta preview" data-block="preview" id="preview-linux" hidden></p>
             <div class="alt" data-block="direct">
               <h4 class="label">Or download an IDE without Zen Toolbox</h4>
               <p>An IDE downloaded this way does not update itself: download the next version the same way, or install the IDE from Zen Toolbox.</p>
@@ -217,8 +219,9 @@
               <li>Run <code>bin\toolbox.exe</code> to start Zen Toolbox.</li>
               <li>In Zen Toolbox, choose an IDE under Available and click Install.</li>
             </ol>
-            <p class="first-launch" data-block="first-launch">The builds are not signed yet, so SmartScreen may warn on the first launch: choose <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.</p>
+            <p class="first-launch" data-block="first-launch">The builds are not signed yet, so SmartScreen may warn when you open a download: choose <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.</p>
             <p class="meta" data-block="toolbox-files" id="meta-windows"></p>
+            <p class="meta preview" data-block="preview" id="preview-windows" hidden></p>
             <div class="alt" data-block="direct">
               <h4 class="label">Or download an IDE without Zen Toolbox</h4>
               <p>An IDE downloaded this way does not update itself: download the next version the same way, or install the IDE from Zen Toolbox.</p>
@@ -465,6 +468,36 @@
         document.getElementById(id).textContent = "The list of releases cannot be loaded right now." + (id === "meta-windows" ? "" : " The command above always installs the newest version.");
       });
     });
+
+  var PREVIEW_DOWNLOADS = "https://github.com/ifZenElse-team/zen-ide/releases/download/";
+  var previewPanes = { "macos-aarch64": "preview-macos", "linux-x86_64": "preview-linux", "windows-x86_64": "preview-windows" };
+  fetch("/previews.json", { cache: "no-cache" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (data) {
+      (data.previews || []).forEach(function (entry) {
+        var id = previewPanes[entry.platform];
+        var block = id && document.getElementById(id);
+        if (!block || entry.product !== "toolbox" || !parse(entry.version)) return;
+        if (typeof entry.url !== "string" || entry.url.indexOf(PREVIEW_DOWNLOADS) !== 0 || !/^[A-Za-z0-9._-]+$/.test(String(entry.file))) return;
+        if (!/^[0-9a-f]{64}$/.test(String(entry.sha256))) return;
+        block.textContent = "";
+        block.appendChild(document.createTextNode(String(entry.label) + ", Zen Toolbox " + entry.version + ": "));
+        var link = document.createElement("a");
+        link.href = entry.url;
+        link.setAttribute("download", entry.file);
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = entry.file;
+        var note = document.createElement("span");
+        note.className = "visually-hidden";
+        note.textContent = " (opens in a new tab)";
+        link.appendChild(note);
+        block.appendChild(link);
+        block.appendChild(document.createTextNode(". " + String(entry.note || "") + " SHA-256 " + entry.sha256 + "."));
+        block.hidden = false;
+      });
+    })
+    .catch(function () {});
 
   Array.prototype.forEach.call(document.querySelectorAll("a[aria-disabled]"), function (link) {
     link.addEventListener("click", function (event) {

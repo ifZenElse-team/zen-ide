@@ -115,6 +115,12 @@ pub(crate) fn build(
     build.args(cargo_build(platform, product.package)).env("ZEN_BUILD_VERSION", version);
     if platform == Platform::Windows {
         build.env("CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER", windows_linker());
+        if product.id == "toolbox" {
+            let icon = target_dir.join("zen-toolbox.ico");
+            std::fs::create_dir_all(&target_dir).map_err(|error| error.to_string())?;
+            std::fs::write(&icon, crate::icon::product_ico(product.id)?).map_err(|error| error.to_string())?;
+            build.env("ZEN_WINDOWS_ICON", &icon);
+        }
     }
     run(&mut build, "cargo build (cross)")?;
     let built = target_dir.join(platform.target().unwrap_or_default()).join("release");

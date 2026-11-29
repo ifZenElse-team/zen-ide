@@ -19,6 +19,7 @@ mod layers;
 mod legal;
 mod linux;
 mod mascot;
+mod msi;
 mod native;
 mod notices;
 mod release;
@@ -109,6 +110,10 @@ const TASKS: &[(&str, &str)] = &[
         "notices",
         "Third-party licence notices (docs/licences.md): notices checks every shipped crate has a licence text; notices <product> [<target>] <file> writes them",
     ),
+    (
+        "windows-installer",
+        "Zen Toolbox's installer for Windows, on Windows (ADR-0304): windows-installer build [--version <v>] [--out <dir>] builds and packs it; windows-installer check <msi> installs, starts and removes it",
+    ),
     ("help", "Print this list of tasks"),
 ];
 
@@ -127,6 +132,7 @@ fn main() -> ExitCode {
         Some("mascot") => report(mascot::run(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("site-docs") => report(site::run(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("bench-editor") => report(bench::run()),
+        Some("windows-installer") => report(msi::command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("spelling-dictionary") => report(spelling::run(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("notices") => report(notices::command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("layers") => report(layers::run()),

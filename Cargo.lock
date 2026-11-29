@@ -9202,6 +9202,7 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "hex",
  "png 0.18.1",
  "pulldown-cmark",
  "regex",
@@ -9209,6 +9210,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "tar",
  "tempfile",
  "zen-core",
