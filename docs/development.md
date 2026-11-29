@@ -29,7 +29,7 @@ Zen IDE builds with the latest stable Rust only ([ADR-0013](adr/0013-msrv-latest
 | `cargo xtask changelog preview [--out <file>]` | Print the notes waiting in `changelog/unreleased/` for the next release, by product and section; the workflow "Next release" writes them into a draft release after every merge into `main` |
 | `cargo xtask icon-import <export.svg> <product>` | Import a product icon exported from Figma |
 | `cargo xtask bundle-plugins <product> <folder>` | Lay out an IDE's bundled plug-ins; `ZEN_BUNDLED_PLUGINS=<folder> cargo run -p go-garden` then starts with them, and `ZEN_DEV_AREAS=rust,markdown` makes some of them the product's areas, offered on the first start ([plugins.md](plugins.md#in-the-ide)) |
-| `cargo xtask mascot` | Write the website's pictures of Kozō (`deploy/releases/site/img/kozo/`) from the sprites in `zen-mascot` ([ADR-0125](adr/0125-kozo-the-family-mascot.md)); a test fails while they are out of date |
+| `cargo xtask mascot --sheet <variant> <folder>` | Write a contact sheet of a Kozō variant's frames, in light and dark, from the sprites in `zen-mascot`, to review the art ([ADR-0125](adr/0125-kozo-the-family-mascot.md)); the website does not show him ([ADR-0302](adr/0302-the-website-as-the-front-door.md)) |
 | `cargo xtask site-docs` | Build the website's documentation from [docs/guide](guide/README.md) and the keymap |
 | `cargo xtask bench-editor` | Measure typing and scrolling frame times on large Go files ([performance.md](performance.md)) |
 | `cargo xtask dev-server` | A local release server with test releases for Zen Toolbox ([release-manifest.md](release-manifest.md)) |

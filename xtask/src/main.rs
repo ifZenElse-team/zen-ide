@@ -91,7 +91,10 @@ const TASKS: &[(&str, &str)] = &[
         "bundle-plugins",
         "Lay out an IDE's bundled plug-ins for ZEN_BUNDLED_PLUGINS (development builds): bundle-plugins <product> <folder>",
     ),
-    ("mascot", "Write the website's pictures of Kozō from the sprites (ADR-0125) into deploy/releases/site/img/kozo"),
+    (
+        "mascot",
+        "Write a contact sheet of a Kozō variant's frames for review (ADR-0125): mascot --sheet <variant> <folder>",
+    ),
     ("site-docs", "Build the website's documentation from docs/guide and the keymap: site-docs [<folder>]"),
     (
         "spelling-dictionary",

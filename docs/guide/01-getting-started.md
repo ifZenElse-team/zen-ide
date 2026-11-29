@@ -21,14 +21,18 @@ checked this way, and the Mac's Gatekeeper blocks it on first launch; prefer the
 command installs Zen Toolbox for your user, without `sudo`: the files
 in `~/.local/share/zen-toolbox/app`, the command `~/.local/bin/zen-toolbox` and an entry in the
 applications menu, then starts it. It sits in the tray where the desktop has one, and opens as a
-window otherwise. To install for every user instead, download the `.deb` packages of Zen Toolbox and
-GoGarden from the [website](https://ide.ifzenelse.space/) (the Linux tab) and install them with
+window otherwise. To install for every user instead, download the `.deb` packages of Zen Toolbox or
+of an IDE from the [website](https://ide.ifzenelse.space/) (the Linux tab) and install them with
 `sudo apt install ./zen-toolbox_<version>_amd64.deb`.
 
-**Windows (preview).** Windows 10 and 11 (x64) builds of GoGarden and Zen Toolbox come out from
-time to time; download them from the [website](https://ide.ifzenelse.space/) (the Windows tab).
-Unzip the archive anywhere and run `bin\gogarden.exe`. The builds are not signed yet, so SmartScreen
+**Windows (preview).** Windows 10 and 11 (x64) builds of Zen Toolbox and of every IDE are on the
+[website](https://ide.ifzenelse.space/) (the Windows tab). Unzip the archive anywhere and run
+`bin\toolbox.exe` (or the IDE's own, such as `bin\gogarden.exe`). The builds are not signed yet, so SmartScreen
 may warn on the first run: choose **More info**, then **Run anyway**.
+
+The website also offers each IDE on its own, for every system. An IDE downloaded that way, not
+installed by Zen Toolbox, does not update itself: download the next version the same way, or install
+the IDE from Zen Toolbox.
 
 ## Install GoGarden
 
