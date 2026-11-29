@@ -38,6 +38,17 @@ reason.
 - **Dialogs**: Settings (the section tree, every field and its label, OK, Cancel and Apply), Go to
   Line, Rename, Run/Debug Configurations and the welcome screen.
 
+## Buttons under the pointer and the keyboard
+
+The buttons of the dialogs, the Git workspace, the Find results and the Caffeine tool window answer
+the pointer at once and never change size or place: an outlined button fills lightly under the
+pointer and more strongly while it is pressed, and its outline darkens (light themes) or lightens
+(dark themes); a primary button's colour deepens under the pointer and more while it is pressed, so
+its label keeps its contrast. A selected toggle keeps its selected colour and only deepens it. A
+disabled button does not answer. The button that has the keyboard focus (Tab moves it) carries an
+accent ring around it, apart from the pointer's fill, so both can show at once. The colours come
+from the theme, in every theme.
+
 ## What is not read yet
 
 - The Git workspace tab and the branches and changes panels of the Git tool window.

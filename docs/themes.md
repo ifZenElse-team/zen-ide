@@ -72,8 +72,16 @@ builds the palette the views draw with, with a field for each key they use, and
 popup, selection and caret colours. `IdeApp::set_theme` switches every window, the welcome screen
 and the open terminals to another theme from the next frame on. Colours computed from others, such
 as the dimmed primary button, the toolbar's glow and dim terminal text, are computed from the
-palette. With Zen Dark the IDE looks exactly as it did before themes: a test pins the palette
-against the old constants, and a test of the sources (`crates/platform/ui/tests/theme_literals.rs`)
+palette. So are the states of buttons (`IdePalette::control_*` and `accent_*`, set in
+`IdePalette::from_theme`): a hovered outlined button is filled with `popup.hover`, pressed it is
+`popup.hover` moved a tenth of the way towards `text.primary`, and its outline under the pointer is
+`button.secondary.border` moved a fifth of the way towards `text.primary`; a selected toggle moves
+its selection colour towards `text.primary` by 8 % hovered and 16 % pressed; a primary button moves
+`accent` away from `accent.foreground` (towards the darker of `text.primary` and `island.background`
+when the label is lighter than the accent, else towards the lighter), by 12 % hovered and 22 %
+pressed, so that its label keeps or gains contrast. A theme, imported ones included, gets these
+states without keys of its own. With Zen Dark the IDE looks exactly as it did before themes: a
+test pins the palette against the old constants, and a test of the sources (`crates/platform/ui/tests/theme_literals.rs`)
 fails on a colour written in the code of `ide/` or the terminal, except the few it lists with their
 reasons (the loader's artwork, white as an image tint or for measuring text, colours a program in
 the terminal sends). The editor draws a wavy underline of a style as a straight one.
