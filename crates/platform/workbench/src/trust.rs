@@ -105,9 +105,7 @@ pub fn locations(env: &BuildEnv) -> Vec<PathBuf> {
 }
 
 pub fn covers_home(location: &Path) -> bool {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .is_some_and(|home| canonical(Path::new(&home)).starts_with(canonical(location)))
+    zen_env::home_dir().is_some_and(|home| canonical(&home).starts_with(canonical(location)))
 }
 
 fn env(session: &Session) -> BuildEnv {

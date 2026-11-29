@@ -292,14 +292,16 @@ fn conflict_toolbar(
             (false, true) => p.hover,
             _ => Color32::TRANSPARENT,
         };
-        let mut widget = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(color))
+        let widget = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(color))
             .fill(fill)
             .corner_radius(6)
             .min_size(area.size());
-        if !primary {
-            widget = widget.stroke(Stroke::new(1.0, p.button_border));
-        }
-        child.add_enabled(enabled, widget).on_hover_text(help).clicked()
+        let response = if primary {
+            child.add_enabled(enabled, widget)
+        } else {
+            crate::ide::form::outlined(&mut child, enabled, widget, p.button_border)
+        };
+        response.on_hover_text(help).clicked()
     };
     if view.mergeable && button(ui, t!("vcs-conflict-mark-resolved"), true, true, t!("vcs-conflict-mark-resolved-help"))
     {
@@ -754,10 +756,9 @@ fn whole_file(ui: &mut Ui, p: &IdePalette, view: &ConflictView, asks: &mut Vec<A
             let label = if exists { label } else { t!("vcs-conflict-delete-file") };
             let button = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(p.text))
                 .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border))
                 .corner_radius(6)
                 .min_size(vec2(0.0, 30.0));
-            if ui.add(button).clicked() {
+            if crate::ide::form::outlined(ui, true, button, p.button_border).clicked() {
                 asks.push(Ask::Resolve(json!({ "take": take })));
             }
         }
@@ -791,11 +792,8 @@ fn confirm_dialog(ui: &Ui, p: &IdePalette, view: &ConflictView, tab: &mut Confli
                     .corner_radius(6)
                     .min_size(vec2(0.0, 28.0));
                 yes = ui.add(ok).clicked() || ui.input(|input| input.key_pressed(egui::Key::Enter));
-                let cancel = egui::Button::new(t!("settings-cancel"))
-                    .stroke(Stroke::new(1.0, p.button_border))
-                    .corner_radius(6)
-                    .min_size(vec2(0.0, 28.0));
-                no = ui.add(cancel).clicked();
+                let cancel = egui::Button::new(t!("settings-cancel")).corner_radius(6).min_size(vec2(0.0, 28.0));
+                no = crate::ide::form::outlined(ui, true, cancel, p.button_border).clicked();
             });
         });
     if modal.should_close() || no {

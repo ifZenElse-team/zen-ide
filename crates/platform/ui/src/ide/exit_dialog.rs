@@ -1,4 +1,4 @@
-use egui::{Color32, Key, Stroke, Ui, vec2};
+use egui::{Key, Ui, vec2};
 use zen_i18n::t;
 use zen_workbench::exit::{RunningWork, WorkKind};
 
@@ -92,13 +92,7 @@ pub(super) fn show(
             if ui.add(exit).clicked() {
                 choice = Some(Choice::Exit);
             }
-            let cancel =
-                egui::Button::new(egui::RichText::new(t!("settings-cancel")).font(theme::regular(13.0)).color(p.text))
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-            if ui.add(cancel).clicked() {
+            if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() {
                 choice = Some(Choice::Cancel);
             }
         });

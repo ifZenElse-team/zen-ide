@@ -1,4 +1,4 @@
-use egui::{Color32, Key, Stroke, Ui, vec2};
+use egui::{Key, Ui};
 use zen_i18n::t;
 use zen_workbench::maintenance::InvalidateParams;
 
@@ -18,15 +18,9 @@ pub(super) struct InvalidateDialog {
 }
 
 fn button(ui: &mut Ui, p: &IdePalette, label: String, primary: bool) -> bool {
-    let color = if primary { p.accent_text } else { p.text };
-    let text = egui::RichText::new(label).font(theme::regular(13.0)).color(color);
-    let button = egui::Button::new(text).min_size(vec2(84.0, 30.0)).corner_radius(6);
-    let button = if primary {
-        button.fill(p.accent)
-    } else {
-        button.fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, p.button_border))
-    };
-    ui.add(button).clicked()
+    let response =
+        if primary { super::vcs::primary_button(ui, p, &label) } else { super::vcs::secondary_button(ui, p, &label) };
+    response.clicked()
 }
 
 fn show(ui: &mut Ui, p: &IdePalette, dialog: &mut InvalidateDialog) -> Option<Choice> {

@@ -76,7 +76,7 @@ impl Sources {
             .map(|output| {
                 format!("{}{}", String::from_utf8_lossy(&output.stderr), String::from_utf8_lossy(&output.stdout))
             });
-        let home = std::env::var_os("HOME").map(PathBuf::from);
+        let home = zen_env::home_dir();
         let mut system_folders =
             vec![PathBuf::from("/Library/Java/JavaVirtualMachines"), PathBuf::from("/usr/lib/jvm")];
         if let Some(home) = &home {

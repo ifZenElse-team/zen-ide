@@ -19,6 +19,7 @@ roxmltree.workspace = true
 zeroize.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+zen-net.workspace = true
 tokio = { workspace = true, features = ["time", "sync", "process", "io-util", "net"] }
 tokio-util.workspace = true
 futures-util = { workspace = true, features = ["sink"] }

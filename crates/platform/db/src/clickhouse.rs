@@ -229,7 +229,7 @@ fn endpoint(spec: &ConnectSpec) -> Result<Endpoint, DbError> {
         .proxy(None)
         .timeout_connect(Some(spec.timeout))
         .tls_config(tls_config(source, source.tls.mode == TlsMode::Require)?)
-        .user_agent(concat!("ZenIDE/", env!("CARGO_PKG_VERSION")))
+        .user_agent(zen_net::product().user_agent("ZenIDE"))
         .build();
     let agent = match spec.via {
         Some(via) => {

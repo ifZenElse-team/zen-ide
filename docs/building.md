@@ -58,7 +58,8 @@ ZEN_DATA_DIR=$(mktemp -d) cargo run --release -p go-garden -- path/to/project
 
 A program started this way:
 
-- reports the version `0.0.0`; set `ZEN_BUILD_VERSION` while building to give it another;
+- reports the version `0.0.0`; set `ZEN_BUILD_VERSION` while building to give it another
+  ([Where the version comes from](#where-the-version-comes-from));
 - has no bundled plug-ins: no `Resources/plugins` sits next to `target/`, so every plug-in comes
   from the catalog. `cargo xtask bundle-plugins <product> <folder>` builds a product's bundle for
   the WebAssembly target and lays it out as a release does, and `ZEN_BUNDLED_PLUGINS=<folder>` points
@@ -73,6 +74,39 @@ A program started this way:
 `ZEN_UI_SCREENSHOT=<file.png>` makes the program draw its window once, write it to the file and quit;
 `ZEN_UI_SCREENSHOT_DELAY=<seconds>` waits longer first. It is how to check a build without leaving a
 window open.
+
+## Where the version comes from
+
+A product's version is not written in the repository: a release decides it when it is built
+(`cargo xtask release-build <product> <version>`, a calendar version `YY.M.N` for the IDEs,
+[ADR-0146](adr/0146-one-calendar-version-for-every-ide-and-release-channels.md)) and hands it to the
+compiler as the environment variable `ZEN_BUILD_VERSION`. Every crate of the workspace without a
+version of its own takes `[workspace.package] version = "0.0.0"`, which is why a build prints
+`Compiling zen-… v0.0.0`; that number is never the product's.
+
+- **One place reads it:** each application's `main.rs` (`VERSION`: `ZEN_BUILD_VERSION`, or the
+  crate's `0.0.0` when it is not set). The `zen` command-line tool does the same in `apps/zen-cli`.
+- **One path into the platform:** the application puts `VERSION` into its product description
+  (`IdeProduct`, with the name), and the IDE hands it on when it starts: to the splash and the
+  welcome screen, the MCP server's `serverInfo`, the internal error report, Collect Logs, the
+  settings export, What's New, the updates and the user agent of the project generators of
+  plug-ins (`zen-ide/<version>`), and through `zen_net::set_product` to the code
+  below the UI that names the IDE to a server or a program: the HTTP Client's user agent
+  (`ZenIDE-HttpClient/<version> (<product>)`), the ClickHouse connection's user agent
+  (`ZenIDE/<version> (<product>)`) and the `client` an external database driver is told at
+  `initialize`. They send the product's name and version only, nothing about the person or the
+  computer.
+- **Not from the crate:** a platform crate or a language module never takes `CARGO_PKG_VERSION` or
+  `ZEN_BUILD_VERSION` itself; `cargo xtask layers` fails if one does. Plug-ins and database drivers
+  have versions of their own in their `Cargo.toml` and use them; so does the reference driver
+  (`crates/platform/db/reference-driver`, in no product), the one exception the check lists
+  (`OWN_VERSIONS` in `xtask/src/layers.rs`).
+
+To give a program built from source a version, set the variable for the build:
+
+```sh
+ZEN_BUILD_VERSION=26.11.99 cargo build --release -p go-garden
+```
 
 ## Package a product
 

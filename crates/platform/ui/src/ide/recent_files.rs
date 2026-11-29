@@ -672,11 +672,7 @@ pub(super) fn check_option(
 }
 
 pub(super) fn with_home(path: &Path) -> String {
-    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-    match home.as_deref().and_then(|home| path.strip_prefix(home).ok()) {
-        Some(rest) => format!("~/{}", rest.display()),
-        None => path.display().to_string(),
-    }
+    zen_env::with_tilde(path)
 }
 
 #[cfg(test)]
@@ -812,8 +808,9 @@ mod tests {
 
     #[test]
     fn paths_under_home_are_written_with_a_tilde() {
-        let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return };
-        assert_eq!(with_home(&home.join("go/main.go")), "~/go/main.go");
+        let Some(home) = zen_env::home_dir() else { return };
+        let separator = std::path::MAIN_SEPARATOR;
+        assert_eq!(with_home(&home.join("go").join("main.go")), format!("~{separator}go{separator}main.go"));
         assert_eq!(with_home(Path::new("/opt/x.go")), "/opt/x.go");
     }
 }

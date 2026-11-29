@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::PathBuf;
 
-use egui::{Align, Color32, Id, Key, Layout, Rect, RichText, Role, ScrollArea, Sense, Stroke, Ui, Vec2, pos2, vec2};
+use egui::{Align, Id, Key, Layout, Rect, RichText, Role, ScrollArea, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use serde_json::{Value, json};
 use zen_i18n::t;
 use zen_project::generators::{
@@ -18,6 +18,10 @@ use crate::{accessibility, theme};
 const SELECT_HEIGHT: f32 = 220.0;
 const WIDTH: f32 = 800.0;
 const HEIGHT: f32 = 716.0;
+const MIN_WIDTH: f32 = 560.0;
+const MIN_HEIGHT: f32 = 360.0;
+const MIN_FIELD: f32 = 80.0;
+const BROWSE: f32 = 80.0;
 const LIST: f32 = 228.0;
 const LABEL: f32 = 110.0;
 const FIELD: f32 = 300.0;
@@ -465,11 +469,12 @@ impl NewProjectDialog {
         }
         self.searching = false;
         let mut outcome = None;
-        let size = ui.ctx().content_rect().size();
-        let (width, height) = ((size.x - 80.0).clamp(560.0, WIDTH), (size.y - 80.0).clamp(360.0, HEIGHT));
-        let modal = egui::Modal::new(ui.scope_id().with("new-project")).frame(dialog_frame(p)).show(ui.ctx(), |ui| {
+        let frame = dialog_frame(p);
+        let (width, height) = dialog_size(ui.ctx().content_rect().size(), frame.total_margin().sum());
+        let modal = egui::Modal::new(ui.scope_id().with("new-project")).frame(frame).show(ui.ctx(), |ui| {
             ui.set_width(width);
             ui.set_height(height);
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
             ui.spacing_mut().item_spacing.y = 8.0;
             ui.label(RichText::new(self.title()).font(theme::semibold(15.0)).color(p.text));
             let footer = if self.output.is_empty() { 66.0 } else { 66.0 + OUTPUT_HEIGHT };
@@ -480,13 +485,18 @@ impl NewProjectDialog {
                     self.types(ui, p, dispatch, &mut outcome);
                     ui.add_space(14.0);
                     ui.vertical(|ui| {
-                        ui.set_width(width - LIST - 14.0);
+                        ui.set_width((width - LIST - 14.0).max(0.0));
                         self.fields(ui, p, dispatch, &mut outcome);
                     });
                 } else {
                     ui.vertical(|ui| {
                         ui.set_width(width);
-                        self.next_page(ui, p);
+                        ScrollArea::both().id_salt("new-project-next-page").auto_shrink([false, false]).show(
+                            ui,
+                            |ui| {
+                                self.next_page(ui, p);
+                            },
+                        );
                     });
                 }
             });
@@ -593,7 +603,7 @@ impl NewProjectDialog {
 
     fn fields(&mut self, ui: &mut Ui, p: &IdePalette, dispatch: &mut Dispatch<'_>, outcome: &mut Option<Outcome>) {
         let mut connect = false;
-        ScrollArea::vertical().id_salt("new-project-fields").auto_shrink([false, false]).show(ui, |ui| {
+        ScrollArea::both().id_salt("new-project-fields").auto_shrink([false, false]).show(ui, |ui| {
             let info = self.selected_info().cloned().unwrap_or_default();
             if let Some(description) = &info.description {
                 ui.label(RichText::new(description).font(theme::regular(13.0)).color(p.text_secondary));
@@ -612,7 +622,8 @@ impl NewProjectDialog {
             ui.horizontal(|ui| {
                 form::label(ui, p, &t!("ide-new-project-name"), LABEL);
                 let field = form::framed(ui, p, |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut name).desired_width(FIELD).id_salt("new-project-name"))
+                    let width = field_width(ui, 0.0);
+                    ui.add(egui::TextEdit::singleline(&mut name).desired_width(width).id_salt("new-project-name"))
                 });
                 accessibility::edit(&field, |node| node.set_label(t!("ide-new-project-name")));
                 if field.changed() {
@@ -828,13 +839,14 @@ impl NewProjectDialog {
         let Some(mut managing) = self.managing.take() else { return };
         let modal = egui::Modal::new(id).frame(dialog_frame(p)).show(ui.ctx(), |ui| {
             ui.set_width(520.0);
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
             ui.label(RichText::new(&managing.list.title).font(theme::semibold(15.0)).color(p.text));
             ui.add_space(8.0);
             if managing.list.add_one {
                 for column in &managing.list.columns {
                     let text = managing.added.entry(column.id.clone()).or_default();
                     ui.horizontal(|ui| {
-                        form::label(ui, p, &column.label, 110.0);
+                        field_label(ui, p, &column.label);
                         let edit = egui::TextEdit::singleline(text)
                             .desired_width(340.0)
                             .id_salt(("new-project-list", &column.id));
@@ -914,7 +926,7 @@ impl NewProjectDialog {
         if let Some(help) = &field.help {
             ui.horizontal(|ui| {
                 ui.add_space(LABEL);
-                ui.label(RichText::new(help).font(theme::regular(12.0)).color(p.text_secondary));
+                ui.add(egui::Label::new(RichText::new(help).font(theme::regular(12.0)).color(p.text_secondary)).wrap());
             });
         }
     }
@@ -934,9 +946,11 @@ impl NewProjectDialog {
             FieldKind::Text { .. } | FieldKind::Path { .. } => {
                 let mut text = current.as_str().unwrap_or_default().to_owned();
                 ui.horizontal(|ui| {
-                    form::label(ui, p, &field.label, LABEL);
+                    field_label(ui, p, &field.label);
+                    let browse = if matches!(field.kind, FieldKind::Path { .. }) { BROWSE } else { 0.0 };
+                    let width = field_width(ui, browse);
                     let edit =
-                        egui::TextEdit::singleline(&mut text).desired_width(FIELD).id_salt(("new-project", &field.id));
+                        egui::TextEdit::singleline(&mut text).desired_width(width).id_salt(("new-project", &field.id));
                     let response = form::framed(ui, p, |ui| ui.add(edit));
                     accessibility::edit(&response, |node| node.set_label(field.label.clone()));
                     if response.changed() {
@@ -953,7 +967,7 @@ impl NewProjectDialog {
             FieldKind::Choice { options, .. } if field.segmented => {
                 let selected = current.as_str().unwrap_or_default();
                 ui.horizontal(|ui| {
-                    form::label(ui, p, &field.label, LABEL);
+                    field_label(ui, p, &field.label);
                     let labels: Vec<&str> = options.iter().map(|option| option.label.as_str()).collect();
                     let at = options.iter().position(|option| option.value == selected);
                     if let Some(index) = form::segmented(ui, p, &labels, at) {
@@ -966,8 +980,9 @@ impl NewProjectDialog {
                 let shown = options.iter().find(|option| option.value == selected);
                 let shown = shown.map_or(selected, |option| option.label.as_str());
                 ui.horizontal(|ui| {
-                    form::label(ui, p, &field.label, LABEL);
-                    form::combo(ui, p, ("new-project", &field.id), &field.label, shown, CHOICE, |ui| {
+                    field_label(ui, p, &field.label);
+                    let width = CHOICE.min(field_width(ui, 0.0));
+                    form::combo(ui, p, ("new-project", &field.id), &field.label, shown, width, |ui| {
                         for option in options {
                             let enabled = option.enabled(all);
                             if !enabled && option.disabled_note.is_none() {
@@ -997,7 +1012,7 @@ impl NewProjectDialog {
                 let none = t!("jdk-none");
                 let shown = shown.map_or(none.as_str(), |option| option.label.as_str());
                 ui.horizontal(|ui| {
-                    form::label(ui, p, &field.label, LABEL);
+                    field_label(ui, p, &field.label);
                     let width = ui.available_width() - 34.0;
                     form::combo(ui, p, ("new-project", &field.id), &field.label, shown, width, |ui| {
                         for option in options {
@@ -1179,13 +1194,7 @@ impl NewProjectDialog {
         let creating = self.job.is_some();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            let cancel =
-                egui::Button::new(RichText::new(t!("settings-cancel")).font(theme::regular(13.0)).color(p.text))
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-            if ui.add(cancel).clicked() {
+            if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() {
                 match self.job.take() {
                     Some(job) => {
                         let _ = dispatch("project.new.cancel", json!({ "job": job }));
@@ -1204,17 +1213,9 @@ impl NewProjectDialog {
                 if ui.add_enabled(ready, primary).clicked() {
                     self.primary(dispatch);
                 }
-                if self.page > 0 {
-                    let back = egui::Button::new(
-                        RichText::new(t!("ide-new-project-previous")).font(theme::regular(13.0)).color(p.text),
-                    )
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-                    if ui.add_enabled(self.job.is_none(), back).clicked() {
-                        self.page -= 1;
-                    }
+                let previous = |ui: &mut Ui| super::vcs::secondary_button(ui, p, &t!("ide-new-project-previous"));
+                if self.page > 0 && ui.add_enabled_ui(self.job.is_none(), previous).inner.clicked() {
+                    self.page -= 1;
                 }
                 if ready
                     && !self.searching
@@ -1455,17 +1456,30 @@ fn tooltip(ui: &mut Ui, p: &IdePalette, field: &Field) {
     response.on_hover_text(text);
 }
 
+fn dialog_size(window: Vec2, frame: Vec2) -> (f32, f32) {
+    let fits = (window - frame).max(Vec2::ZERO);
+    let width = (window.x - 80.0).clamp(MIN_WIDTH, WIDTH).min(fits.x);
+    let height = (window.y - 80.0).clamp(MIN_HEIGHT, HEIGHT).min(fits.y);
+    (width, height)
+}
+
+fn field_width(ui: &Ui, beside: f32) -> f32 {
+    (ui.available_width() - beside - 12.0).clamp(MIN_FIELD, FIELD)
+}
+
+fn field_label(ui: &mut Ui, p: &IdePalette, text: &str) {
+    ui.allocate_ui_with_layout(vec2(LABEL, ROW), Layout::left_to_right(Align::Center), |ui| {
+        ui.set_min_width(LABEL);
+        ui.add(egui::Label::new(RichText::new(text).font(theme::regular(13.0)).color(p.text)).truncate());
+    });
+}
+
 fn search_id(ui: &Ui) -> Id {
     ui.ctx().viewport_id().0.with("new-project-type-search")
 }
 
 fn from_home(text: &str) -> PathBuf {
-    match text.strip_prefix("~/") {
-        Some(rest) => {
-            std::env::var_os("HOME").map_or_else(|| PathBuf::from(text), |home| PathBuf::from(home).join(rest))
-        }
-        None => PathBuf::from(text),
-    }
+    zen_env::expand_home(text.trim())
 }
 
 #[cfg(not(target_arch = "wasm32"))]

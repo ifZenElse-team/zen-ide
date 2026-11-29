@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use egui::{Color32, Key, Stroke, Ui, vec2};
+use egui::{Color32, Key, Ui, vec2};
 use serde_json::{Value, json};
 use zen_core::{DispatchError, Registry, Session};
 use zen_i18n::t;
@@ -148,18 +148,12 @@ fn failure(error: DispatchError) -> String {
 }
 
 fn expand(path: &str) -> PathBuf {
-    let path = path.trim();
-    match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
-        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
-        _ => PathBuf::from(path),
-    }
+    zen_env::expand_home(path.trim())
 }
 
 fn default_export_path() -> String {
-    std::env::var_os("HOME").map_or_else(
-        || "settings.zip".to_owned(),
-        |home| PathBuf::from(home).join("settings.zip").display().to_string(),
-    )
+    zen_env::home_dir()
+        .map_or_else(|| "settings.zip".to_owned(), |home| home.join("settings.zip").display().to_string())
 }
 
 fn parse_components(params: &Value) -> Result<Option<Vec<Component>>, String> {
@@ -359,12 +353,7 @@ fn primary(ui: &mut Ui, p: &IdePalette, label: String) -> bool {
 }
 
 fn secondary(ui: &mut Ui, p: &IdePalette, label: String) -> bool {
-    let button = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(p.text))
-        .min_size(vec2(84.0, 30.0))
-        .corner_radius(6)
-        .fill(Color32::TRANSPARENT)
-        .stroke(Stroke::new(1.0, p.button_border));
-    ui.add(button).clicked()
+    super::vcs::secondary_button(ui, p, &label).clicked()
 }
 
 fn buttons(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {

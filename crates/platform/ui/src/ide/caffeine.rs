@@ -386,13 +386,14 @@ impl IdeView {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             let turn = if status.on { t!("ide-caffeine-turn-off") } else { t!("ide-caffeine-turn-on") };
-            let button = if status.on {
-                egui::Button::new(egui::RichText::new(turn).color(p.text))
-                    .stroke(egui::Stroke::new(1.0, p.button_border))
+            let size = vec2(120.0, 28.0);
+            let response = if status.on {
+                let button = egui::Button::new(egui::RichText::new(turn).color(p.text)).min_size(size);
+                super::form::outlined(ui, true, button, p.button_border)
             } else {
-                egui::Button::new(egui::RichText::new(turn).color(p.accent_text)).fill(p.accent)
+                ui.add(egui::Button::new(egui::RichText::new(turn).color(p.accent_text)).fill(p.accent).min_size(size))
             };
-            if ui.add(button.min_size(vec2(120.0, 28.0))).clicked() {
+            if response.clicked() {
                 controls.push(Control::Toggle);
             }
             let cup = egui::IdSalt::new("caffeine-maximum-cup");
@@ -401,10 +402,9 @@ impl IdeView {
                 egui::Atom::custom(cup, Vec2::splat(16.0)),
                 egui::RichText::new(&name).color(p.text),
             ))
-            .stroke(egui::Stroke::new(1.0, p.button_border))
             .selected(status.maximum)
             .min_size(vec2(0.0, 28.0));
-            let response = button.atom_ui(ui);
+            let response = super::form::outlined_with(ui, button, p.button_border, |ui, button| button.atom_ui(ui));
             if let Some(rect) = response.rect(cup) {
                 draw_stripe_cup(ui.painter(), rect, Look::Wired, p.text);
             }

@@ -5506,14 +5506,7 @@ impl IdeView {
                 if ui.add_enabled(parsed.is_some(), ok).clicked() {
                     go = true;
                 }
-                let back = egui::Button::new(
-                    egui::RichText::new(t!("settings-cancel")).font(theme::regular(13.0)).color(p.text),
-                )
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border));
-                if ui.add(back).clicked() {
+                if vcs::secondary_button(ui, &p, &t!("settings-cancel")).clicked() {
                     cancel = true;
                 }
             });
@@ -5645,14 +5638,7 @@ impl IdeView {
                 if ui.add(delete).clicked() {
                     confirm = true;
                 }
-                let back = egui::Button::new(
-                    egui::RichText::new(t!("settings-cancel")).font(theme::regular(13.0)).color(p.text),
-                )
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border));
-                if ui.add(back).clicked() {
+                if vcs::secondary_button(ui, &p, &t!("settings-cancel")).clicked() {
                     cancel = true;
                 }
             });
@@ -5797,18 +5783,11 @@ impl IdeView {
             ui.add_space(20.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                let button = |text: String, primary: bool, enabled: bool| {
-                    let color = if primary { p.accent_text } else { p.text };
-                    let mut button =
-                        egui::Button::new(egui::RichText::new(text).font(theme::regular(13.0)).color(color))
-                            .min_size(vec2(84.0, 30.0))
-                            .corner_radius(6);
-                    button = if primary {
-                        button.fill(if enabled { p.accent } else { p.accent.gamma_multiply(0.4) })
-                    } else {
-                        button.fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, p.button_border))
-                    };
-                    button
+                let ok = |text: String, enabled: bool| {
+                    egui::Button::new(egui::RichText::new(text).font(theme::regular(13.0)).color(p.accent_text))
+                        .min_size(vec2(84.0, 30.0))
+                        .corner_radius(6)
+                        .fill(if enabled { p.accent } else { p.accent.gamma_multiply(0.4) })
                 };
                 let ok_label = if entry.rename.is_some() {
                     t!("ide-rename-entry-ok")
@@ -5817,10 +5796,10 @@ impl IdeView {
                 } else {
                     t!("ide-new-entry-create")
                 };
-                if ui.add_enabled(!blocked, button(ok_label, true, !blocked)).clicked() {
+                if ui.add_enabled(!blocked, ok(ok_label, !blocked)).clicked() {
                     submit = true;
                 }
-                if ui.add(button(t!("settings-cancel"), false, true)).clicked() {
+                if vcs::secondary_button(ui, &p, &t!("settings-cancel")).clicked() {
                     cancel = true;
                 }
             });
@@ -8080,10 +8059,7 @@ fn folder_of(path: &Path) -> PathBuf {
 }
 
 fn home_relative(path: &Path) -> String {
-    match std::env::var_os("HOME").map(PathBuf::from) {
-        Some(home) if path.starts_with(&home) => format!("~/{}", path.strip_prefix(&home).unwrap_or(path).display()),
-        _ => path.display().to_string(),
-    }
+    zen_env::with_tilde(path)
 }
 
 fn git_branch(project: &Path) -> Option<String> {

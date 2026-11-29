@@ -1,4 +1,4 @@
-use egui::{Color32, Key, Stroke, Ui, vec2};
+use egui::{Key, Ui, vec2};
 use serde_json::{Value, json};
 use zen_core::{Registry, Session};
 use zen_i18n::t;
@@ -59,14 +59,12 @@ fn show(ui: &mut Ui, p: &IdePalette, state: &UsagesSettingsState) -> Option<Choi
                     .find(|scope| scope.scope == state.options.scope)
                     .map(|scope| scope.name.clone())
                     .unwrap_or_default();
-                let combo = ui.add(
-                    egui::Button::new(
-                        egui::RichText::new(format!("{current}  ⌄")).font(theme::regular(13.0)).color(p.text),
-                    )
-                    .min_size(vec2(200.0, 26.0))
-                    .corner_radius(6)
-                    .stroke(Stroke::new(1.0, p.button_border)),
-                );
+                let combo = egui::Button::new(
+                    egui::RichText::new(format!("{current}  ⌄")).font(theme::regular(13.0)).color(p.text),
+                )
+                .min_size(vec2(200.0, 26.0))
+                .corner_radius(6);
+                let combo = super::form::outlined(ui, true, combo, p.button_border);
                 accessibility::name_with(&combo, egui::Role::ComboBox, || current.clone());
                 egui::Popup::menu(&combo).show(|ui| {
                     ui.set_min_width(200.0);
@@ -99,14 +97,7 @@ fn show(ui: &mut Ui, p: &IdePalette, state: &UsagesSettingsState) -> Option<Choi
                 if ui.add(find).clicked() {
                     choice = Some(Choice::Find);
                 }
-                let cancel = egui::Button::new(
-                    egui::RichText::new(t!("settings-cancel")).font(theme::regular(13.0)).color(p.text),
-                )
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border));
-                if ui.add(cancel).clicked() {
+                if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() {
                     choice = Some(Choice::Cancel);
                 }
             });

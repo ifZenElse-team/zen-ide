@@ -231,14 +231,15 @@ fn rebase_toolbar(ui: &mut Ui, rect: Rect, p: &IdePalette, plan: &RebasePlan, vi
             (false, true) => p.hover,
             _ => Color32::TRANSPARENT,
         };
-        let mut widget = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(color))
+        let widget = egui::Button::new(egui::RichText::new(label).font(theme::regular(13.0)).color(color))
             .fill(fill)
             .corner_radius(6)
             .min_size(area.size());
-        if !primary {
-            widget = widget.stroke(Stroke::new(1.0, p.button_border));
-        }
-        let response = child.add_enabled(enabled, widget);
+        let response = if primary {
+            child.add_enabled(enabled, widget)
+        } else {
+            crate::ide::form::outlined(&mut child, enabled, widget, p.button_border)
+        };
         let response = match why {
             Some(why) => response.on_disabled_hover_text(why),
             None => response,

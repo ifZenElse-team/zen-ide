@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use egui::{Align, Color32, Layout, RichText, Stroke, Ui, vec2};
+use egui::{Align, Layout, RichText, Ui, vec2};
 use serde_json::{Value, json};
 use zen_i18n::t;
 use zen_project::generators::{Field, FieldKind, Values};
@@ -207,28 +207,13 @@ impl StartersDialog {
                         if ui.add_enabled(ready, primary).clicked() && self.apply(dispatch) {
                             outcome = Some(true);
                         }
-                        let cancel = RichText::new(t!("settings-cancel")).font(theme::regular(13.0)).color(p.text);
-                        let cancel = egui::Button::new(cancel)
-                            .min_size(vec2(84.0, 30.0))
-                            .corner_radius(6)
-                            .fill(Color32::TRANSPARENT)
-                            .stroke(Stroke::new(1.0, p.button_border));
-                        if ui.add(cancel).clicked() {
+                        if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() {
                             outcome = Some(false);
                         }
-                        if failed {
-                            let again =
-                                RichText::new(t!("ide-starters-retry")).font(theme::regular(13.0)).color(p.text);
-                            let again = egui::Button::new(again)
-                                .min_size(vec2(84.0, 30.0))
-                                .corner_radius(6)
-                                .fill(Color32::TRANSPARENT)
-                                .stroke(Stroke::new(1.0, p.button_border));
-                            if ui.add(again).clicked() {
-                                self.retry = true;
-                                self.loaded = None;
-                                self.error = None;
-                            }
+                        if failed && super::vcs::secondary_button(ui, p, &t!("ide-starters-retry")).clicked() {
+                            self.retry = true;
+                            self.loaded = None;
+                            self.error = None;
                         }
                     });
                 });

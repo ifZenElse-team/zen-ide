@@ -1,4 +1,4 @@
-use egui::{Align, Layout, RichText, Role, Stroke, Ui, vec2};
+use egui::{Align, Color32, Layout, RichText, Role, Stroke, Ui, vec2};
 
 use super::IdePalette;
 use crate::{accessibility, theme};
@@ -29,6 +29,29 @@ pub(super) fn framed<R>(ui: &mut Ui, p: &IdePalette, add: impl FnOnce(&mut Ui) -
         add(ui)
     })
     .inner
+}
+
+pub(super) fn outlined(ui: &mut Ui, enabled: bool, button: egui::Button<'_>, border: Color32) -> egui::Response {
+    outlined_with(ui, button, border, |ui, button| ui.add_enabled(enabled, button))
+}
+
+#[expect(clippy::disallowed_methods, reason = "the one place that outlines a button")]
+pub(super) fn outlined_with<'a, R>(
+    ui: &mut Ui,
+    button: egui::Button<'a>,
+    border: Color32,
+    add: impl FnOnce(&mut Ui, egui::Button<'a>) -> R,
+) -> R {
+    let widgets = ui.visuals().widgets.clone();
+    let states = &mut ui.visuals_mut().widgets;
+    for state in
+        [&mut states.noninteractive, &mut states.inactive, &mut states.hovered, &mut states.active, &mut states.open]
+    {
+        state.bg_stroke = Stroke::NONE;
+    }
+    let result = add(ui, button.stroke(Stroke::new(1.0, border)));
+    ui.visuals_mut().widgets = widgets;
+    result
 }
 
 pub(super) fn check(ui: &mut Ui, p: &IdePalette, value: &mut bool, name: &str) -> egui::Response {
@@ -102,4 +125,40 @@ pub(super) fn solid_scroll_bars<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) 
         add(ui)
     })
     .inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(screen: &mut crate::offscreen::Offscreen, p: &IdePalette, at: egui::Pos2) -> Vec<egui::Rect> {
+        let mut rects = Vec::new();
+        for events in [vec![egui::Event::PointerMoved(at)], Vec::new(), Vec::new(), Vec::new()] {
+            rects.clear();
+            screen.step(events, |ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let chip = egui::Button::new(RichText::new("Replace All Occurrences").font(theme::regular(12.5)));
+                    rects.push(
+                        outlined(ui, true, chip.min_size(vec2(0.0, 24.0)).corner_radius(4), p.button_border).rect,
+                    );
+                    let toggle = egui::Button::new("Keep the Machine Awake").selected(true).min_size(vec2(0.0, 28.0));
+                    rects.push(outlined_with(ui, toggle, p.button_border, |ui, button| button.atom_ui(ui)).rect);
+                    let off = egui::Button::new("Commit and Push Everything").min_size(vec2(0.0, 30.0));
+                    rects.push(outlined(ui, false, off, p.button_border).rect);
+                });
+            });
+        }
+        rects
+    }
+
+    #[test]
+    fn outlined_controls_keep_their_size_and_place_under_the_pointer() {
+        let p = IdePalette::zen_dark();
+        let mut screen = crate::offscreen::Offscreen::new(vec2(900.0, 120.0), 1.0);
+        p.apply(screen.context());
+        let resting = row(&mut screen, &p, egui::pos2(5.0, 110.0));
+        for rect in resting.clone() {
+            assert_eq!(row(&mut screen, &p, rect.center()), resting, "the pointer over {rect:?}");
+        }
+    }
 }

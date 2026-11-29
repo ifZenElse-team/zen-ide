@@ -216,10 +216,8 @@ impl std::fmt::Debug for ExternalDriver {
 
 impl ExternalDriver {
     pub fn new(spec: ExternalSpec) -> Self {
-        Self::named(
-            spec,
-            protocol::ClientInfo { name: "Zen IDE".to_owned(), version: env!("CARGO_PKG_VERSION").to_owned() },
-        )
+        let product = zen_net::product();
+        Self::named(spec, protocol::ClientInfo { name: product.name.to_owned(), version: product.version.to_owned() })
     }
 
     pub fn named(spec: ExternalSpec, client: protocol::ClientInfo) -> Self {

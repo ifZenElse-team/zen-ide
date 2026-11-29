@@ -693,6 +693,7 @@ impl IdeApp {
         welcome_session.set_state(caffeine.clone());
         zen_workbench::internal_errors::InternalErrors::global()
             .set_product(format!("{} {}", product.name, product.version));
+        zen_net::set_product(product.name, product.version);
         let (themes, pending_notice) = theme_store(recent_file.as_deref(), &settings);
         if let Err(error) = themes::register(&mut registry, &themes) {
             #[allow(clippy::print_stderr, reason = "start-up problems are reported on the terminal")]
@@ -4148,6 +4149,9 @@ mod parameters_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod several_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod steady_buttons_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {

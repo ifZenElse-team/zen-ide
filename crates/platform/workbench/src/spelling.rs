@@ -243,7 +243,8 @@ fn work(jobs: &Receiver<Job>, done: &Sender<Done>) {
         let dictionary = zen_spell::english();
         let mut wakes = Vec::new();
         for job in latest {
-            let typos = check(dictionary, &job);
+            let typos =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(dictionary, &job))).unwrap_or_default();
             wakes.extend(job.wake.clone());
             if done.send(Done { path: job.path, key: job.key, typos }).is_err() {
                 return;
@@ -394,9 +395,13 @@ fn is_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte >= 0x80
 }
 
+fn is_name_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_' || !c.is_ascii()
+}
+
 fn declared_by_keyword(text: &str, range: Range<usize>) -> bool {
     let before = text[..range.start].trim_end_matches([' ', '\t']);
-    let keyword_start = before.rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).map_or(0, |at| at + 1);
+    let keyword_start = before.trim_end_matches(is_name_char).len();
     let keyword = &before[keyword_start..];
     if DECLARING.contains(&keyword) {
         return true;

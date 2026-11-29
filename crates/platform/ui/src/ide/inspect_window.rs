@@ -862,12 +862,7 @@ fn show_dialog(ui: &mut Ui, p: &IdePalette, dialog: &mut InspectDialog) -> Optio
             if ui.add_enabled(ready, analyze).clicked() {
                 choice = Some(Choice::Analyze);
             }
-            let cancel = egui::Button::new(text(t!("settings-cancel"), p.text))
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(egui::Stroke::new(1.0, p.button_border));
-            if ui.add(cancel).clicked() {
+            if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() {
                 choice = Some(Choice::Cancel);
             }
             if ready && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter)) {

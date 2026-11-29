@@ -1,4 +1,4 @@
-use egui::{Color32, Key, Modifiers, Pos2, Sense, Stroke, Ui, vec2};
+use egui::{Color32, Key, Modifiers, Pos2, Sense, Ui, vec2};
 use serde_json::json;
 use zen_core::{Registry, Session};
 use zen_i18n::t;
@@ -191,13 +191,7 @@ impl IdeView {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     let button = |ui: &mut Ui, label: String, enabled: bool| {
-                        let text = egui::RichText::new(label).font(theme::regular(13.0)).color(p.text);
-                        let widget = egui::Button::new(text)
-                            .min_size(vec2(84.0, 30.0))
-                            .corner_radius(6)
-                            .fill(Color32::TRANSPARENT)
-                            .stroke(Stroke::new(1.0, p.button_border));
-                        ui.add_enabled(enabled, widget).clicked()
+                        ui.add_enabled_ui(enabled, |ui| super::vcs::secondary_button(ui, p, &label)).inner.clicked()
                     };
                     if button(ui, t!("settings-cancel"), true) {
                         answer = Some(Answer::Cancel);

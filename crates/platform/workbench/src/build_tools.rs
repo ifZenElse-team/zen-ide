@@ -117,7 +117,7 @@ impl BuildEnv {
     }
 
     pub fn home(&self) -> PathBuf {
-        read(&self.inner.home).unwrap_or_else(|| std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default())
+        read(&self.inner.home).unwrap_or_else(|| zen_env::home_dir().unwrap_or_default())
     }
 
     pub fn user_home(&self) -> Option<PathBuf> {
@@ -148,7 +148,7 @@ impl BuildEnv {
             return folders;
         }
         let mut folders = zen_lsp::servers::search_folders();
-        if let Some(home) = std::env::var_os("HOME").filter(|home| !home.is_empty()).map(PathBuf::from) {
+        if let Some(home) = zen_env::home_dir() {
             folders.push(home.join(".sdkman/candidates").join(candidate).join("current/bin"));
         }
         if let Some(data) = self.data_dir() {

@@ -35,9 +35,7 @@ pub(super) fn finds_llvm_cov(cargo: &Path, path: Option<&OsStr>, cargo_home: Opt
 }
 
 fn cargo_home() -> Option<PathBuf> {
-    std::env::var_os("CARGO_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cargo")))
+    std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| zen_env::home_dir().map(|home| home.join(".cargo")))
 }
 
 impl CoverageProvider for CargoRun {
