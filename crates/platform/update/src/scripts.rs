@@ -296,15 +296,17 @@ pub fn add_completions_to_profiles(home: &Path) -> io::Result<Vec<PathBuf>> {
 pub fn login_shell_path(shell: &Path, home: &Path) -> Option<OsString> {
     const OPEN: &str = "<zen-path>";
     const CLOSE: &str = "</zen-path>";
-    let mut child = std::process::Command::new(shell)
-        .args(["-i", "-l", "-c", &format!("printf '\\n{OPEN}%s{CLOSE}\\n' \"$PATH\"")])
-        .env("HOME", home)
-        .env_remove("ZDOTDIR")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .ok()?;
+    let script = format!("printf '\\n{OPEN}%s{CLOSE}\\n' \"$PATH\"");
+    let mut child = zen_env::spawn_shell(shell, |command| {
+        command
+            .args(["-i", "-l", "-c", &script])
+            .env("HOME", home)
+            .env_remove("ZDOTDIR")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null());
+    })
+    .ok()?;
     let mut stdout = child.stdout.take()?;
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {

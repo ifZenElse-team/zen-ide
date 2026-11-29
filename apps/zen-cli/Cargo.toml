@@ -16,6 +16,7 @@ clap = { workspace = true, features = ["string"] }
 serde_json.workspace = true
 zen-automation.workspace = true
 zen-core.workspace = true
+zen-env.workspace = true
 zen-i18n.workspace = true
 zen-toolbox.workspace = true
 zen-workbench.workspace = true

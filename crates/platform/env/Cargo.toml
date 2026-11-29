@@ -13,8 +13,18 @@ log.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 getrandom.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 tempfile.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["fs", "process", "pty", "termios"] }
+
+[[test]]
+name = "terminal"
+harness = false
 
 [lints]
 workspace = true

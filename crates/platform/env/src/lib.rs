@@ -7,8 +7,10 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 mod home;
+mod session;
 
 pub use home::{expand_home, expand_home_in, home_dir, home_dir_from, with_tilde, with_tilde_in};
+pub use session::{SESSION_HELPER, session_helper, session_helper_main, spawn_in_own_session, spawn_shell};
 
 pub const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -130,17 +132,28 @@ pub fn command_args(nonce: &str) -> Vec<String> {
 }
 
 pub fn read(shell: &Path, home: &Path, timeout: Duration) -> Result<Environment, String> {
+    read_through(session_helper().as_deref(), shell, home, timeout)
+}
+
+pub fn read_through(
+    helper: Option<&Path>,
+    shell: &Path,
+    home: &Path,
+    timeout: Duration,
+) -> Result<Environment, String> {
     let nonce = nonce()?;
-    let mut child = std::process::Command::new(shell)
-        .args(command_args(&nonce))
-        .current_dir(home)
-        .env("HOME", home)
-        .env_remove("ZDOTDIR")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|error| format!("{}: {error}", shell.display()))?;
+    let args = command_args(&nonce);
+    let mut child = spawn_in_own_session(helper, shell, |command| {
+        command
+            .args(&args)
+            .current_dir(home)
+            .env("HOME", home)
+            .env_remove("ZDOTDIR")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null());
+    })
+    .map_err(|error| format!("{}: {error}", shell.display()))?;
     let mut stdout = child.stdout.take().ok_or("the shell has no output")?;
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {

@@ -40,6 +40,9 @@ enum Parsed {
 
 pub fn read_command_line(program: &Program, args: impl IntoIterator<Item = OsString>) -> Result<Start, i32> {
     let args: Vec<OsString> = args.into_iter().collect();
+    if let Some(code) = zen_env::session_helper_main(&args) {
+        return Err(code);
+    }
     if let Some(code) = zen_db::ssh::askpass_main(&args) {
         return Err(code);
     }

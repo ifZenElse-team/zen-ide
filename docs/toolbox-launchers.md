@@ -72,7 +72,9 @@ reported as skipped. Files with other names are never looked at.
 
 A launcher can be typed as a command only when its folder is on the `PATH` of the terminal.
 Whether it is, is asked of the user's login shell (`$SHELL -i -l -c`, the way a new terminal
-window starts, with a five-second limit), and of the running process's own `PATH`.
+window starts, with a five-second limit), and of the running process's own `PATH`. The shell runs
+in a session of its own, without the terminal Zen Toolbox, an IDE or `zen` was started from
+([ADR-0305](adr/0305-the-login-shell-is-read-in-a-session-of-its-own.md)).
 
 When it is not, the line that puts it there is, for a folder in the home folder:
 

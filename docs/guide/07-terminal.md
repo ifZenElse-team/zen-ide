@@ -106,7 +106,9 @@ wraps onto the next row is still one link.
 
 **Settings → Tools → Terminal → Environment → Give programs the environment of my login shell** (on
 by default). When the IDE starts, it asks your login shell (`$SHELL -l -i`, in your home folder)
-for its environment, once and in the background. Terminal tabs, runs, language servers and plug-in
+for its environment, once and in the background. The shell runs apart from any terminal, so an IDE
+started from a terminal, for example as an MCP server, never takes that terminal away from the
+program that started it. Terminal tabs, runs, language servers and plug-in
 tool windows then get it, as if they were started from your terminal: the same `PATH`,
 `KUBECONFIG`, version managers and proxies, even when the IDE was started from the Finder or Zen
 Toolbox.

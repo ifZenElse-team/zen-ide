@@ -196,3 +196,23 @@ fn on_windows_a_tilde_takes_either_separator() {
     assert_eq!(expand_home_in("~/Projects", Some(home)), home.join("Projects"));
     assert_eq!(with_tilde_in(&home.join("Projects"), Some(home)), r"~\Projects");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_read_whose_session_helper_cannot_start_still_gives_the_environment() {
+    let dir = tempfile::tempdir().unwrap();
+    let shell = fake_shell(dir.path(), LOGIN);
+    let missing = dir.path().join("no-such-helper");
+    let environment = read_through(Some(&missing), &shell, dir.path(), Duration::from_secs(10)).unwrap();
+    assert_eq!(environment.get("FROM_LOGIN"), Some("yes"));
+    assert_eq!(environment.get("NEWLINE"), Some("first\nsecond"));
+    let not_runnable = dir.path().join("plain");
+    std::fs::write(&not_runnable, "not a program").unwrap();
+    let environment = read_through(Some(&not_runnable), &shell, dir.path(), Duration::from_secs(10)).unwrap();
+    assert_eq!(environment.get("FROM_LOGIN"), Some("yes"));
+}
+
+#[test]
+fn a_program_that_never_serves_as_the_session_helper_has_none() {
+    assert_eq!(session_helper(), None);
+}
