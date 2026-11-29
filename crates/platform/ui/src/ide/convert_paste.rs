@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use egui::{Color32, Key, Stroke, Ui, vec2};
+use egui::{Key, Ui, vec2};
 use serde_json::{Value, json};
 use zen_core::{Registry, Session};
 use zen_i18n::t;
@@ -70,14 +70,7 @@ pub(super) fn show(ui: &mut Ui, p: &IdePalette, offer: &PasteOffer) -> Option<bo
             if ui.add(yes).clicked() {
                 choice = Some(true);
             }
-            let no = egui::Button::new(
-                egui::RichText::new(t!("ide-convert-paste-no")).font(theme::regular(13.0)).color(p.text),
-            )
-            .min_size(vec2(84.0, 30.0))
-            .corner_radius(6)
-            .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::new(1.0, p.button_border));
-            if ui.add(no).clicked() {
+            if super::vcs::secondary_button(ui, p, &t!("ide-convert-paste-no")).clicked() {
                 choice = Some(false);
             }
         });

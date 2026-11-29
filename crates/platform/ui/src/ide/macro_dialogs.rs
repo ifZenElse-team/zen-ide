@@ -378,13 +378,7 @@ fn buttons(ui: &mut Ui, p: &IdePalette, ok_enabled: bool) -> (bool, bool) {
                 .corner_radius(6)
                 .fill(if ok_enabled { p.accent } else { p.accent.gamma_multiply(0.4) });
         answer.0 = ui.add_enabled(ok_enabled, ok).clicked();
-        let cancel =
-            egui::Button::new(egui::RichText::new(t!("ide-macro-cancel")).font(theme::regular(13.0)).color(p.text))
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border));
-        answer.1 = ui.add(cancel).clicked();
+        answer.1 = super::vcs::secondary_button(ui, p, &t!("ide-macro-cancel")).clicked();
     });
     answer
 }

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use egui::{Align2, Color32, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
+use egui::{Align2, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use serde_json::{Value, json};
 use zen_core::{DispatchError, Registry, Session};
 use zen_i18n::t;
@@ -321,14 +321,7 @@ impl HistoryWindow {
             ui.add_space(14.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                let close = egui::Button::new(
-                    egui::RichText::new(t!("ide-local-history-close")).font(theme::regular(13.0)).color(p.text),
-                )
-                .min_size(vec2(84.0, 30.0))
-                .corner_radius(6)
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, p.button_border));
-                if ui.add(close).clicked() {
+                if super::vcs::secondary_button(ui, p, &t!("ide-local-history-close")).clicked() {
                     action = Some(HistoryAction::Close);
                 }
                 let can_revert = self.selected.is_some_and(|selected| {
@@ -555,16 +548,7 @@ impl LabelForm {
                     if ui.add_enabled(valid, ok).clicked() {
                         answer = Some(Some(self.text.trim().to_owned()));
                     }
-                    let cancel = egui::Button::new(
-                        egui::RichText::new(t!("ide-local-history-label-cancel"))
-                            .font(theme::regular(13.0))
-                            .color(p.text),
-                    )
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-                    if ui.add(cancel).clicked() {
+                    if super::vcs::secondary_button(ui, p, &t!("ide-local-history-label-cancel")).clicked() {
                         answer = Some(None);
                     }
                 });

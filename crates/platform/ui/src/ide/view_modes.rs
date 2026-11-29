@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use egui::{Color32, Order, Rect, Stroke, Ui, Vec2, ViewportClass, pos2, vec2};
+use egui::{Order, Rect, Stroke, Ui, Vec2, ViewportClass, pos2, vec2};
 use serde_json::{Value, json};
 use zen_core::{Registry, Session};
 use zen_i18n::t;
@@ -441,14 +441,7 @@ impl LayoutForm {
                     if ui.add_enabled(valid, ok).clicked() {
                         answer = Some(Some(deleting.clone().unwrap_or_else(|| self.text.trim().to_owned())));
                     }
-                    let cancel = egui::Button::new(
-                        egui::RichText::new(t!("ide-layout-save-cancel")).font(theme::regular(13.0)).color(p.text),
-                    )
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-                    if ui.add(cancel).clicked() {
+                    if super::vcs::secondary_button(ui, p, &t!("ide-layout-save-cancel")).clicked() {
                         answer = Some(None);
                     }
                 });

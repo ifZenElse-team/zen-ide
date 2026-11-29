@@ -1006,16 +1006,7 @@ impl IdeView {
                     if ui.add(go_on).clicked() {
                         choice = Some(true);
                     }
-                    let abort = egui::Button::new(
-                        egui::RichText::new(t!("ide-fif-too-many-abort"))
-                            .font(theme::regular(13.0))
-                            .color(palette.text),
-                    )
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, palette.button_border));
-                    if ui.add(abort).clicked() {
+                    if super::vcs::secondary_button(ui, &palette, &t!("ide-fif-too-many-abort")).clicked() {
                         choice = Some(false);
                     }
                 });

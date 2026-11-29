@@ -52,12 +52,7 @@ fn buttons(ui: &mut Ui, p: &IdePalette, ok: Option<String>) -> Option<Choice> {
                 choice = Some(Choice::Ok);
             }
         }
-        let cancel = egui::Button::new(text(t!("settings-cancel"), p.text))
-            .min_size(vec2(84.0, 30.0))
-            .corner_radius(6)
-            .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::new(1.0, p.button_border));
-        if ui.add(cancel).clicked() {
+        if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() {
             choice = Some(Choice::Cancel);
         }
     });

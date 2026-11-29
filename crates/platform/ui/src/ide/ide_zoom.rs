@@ -89,13 +89,13 @@ fn show(ui: &mut Ui, p: &IdePalette, percent: u16) -> Option<Choice> {
             if ui.add(close).clicked() {
                 choice = Some(Choice::Close);
             }
-            let reset =
-                egui::Button::new(egui::RichText::new(t!("ide-zoom-reset")).font(theme::regular(13.0)).color(p.text))
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-            if ui.add_enabled(percent != DEFAULT_IDE_ZOOM, reset).clicked() {
+            if ui
+                .add_enabled_ui(percent != DEFAULT_IDE_ZOOM, |ui| {
+                    super::vcs::secondary_button(ui, p, &t!("ide-zoom-reset"))
+                })
+                .inner
+                .clicked()
+            {
                 choice = Some(Choice::Reset);
             }
         });

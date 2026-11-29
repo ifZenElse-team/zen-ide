@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::PathBuf;
 
-use egui::{Align, Color32, Id, Key, Layout, Rect, RichText, Role, ScrollArea, Sense, Stroke, Ui, Vec2, pos2, vec2};
+use egui::{Align, Id, Key, Layout, Rect, RichText, Role, ScrollArea, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use serde_json::{Value, json};
 use zen_i18n::t;
 use zen_project::generators::{
@@ -1194,13 +1194,7 @@ impl NewProjectDialog {
         let creating = self.job.is_some();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            let cancel =
-                egui::Button::new(RichText::new(t!("settings-cancel")).font(theme::regular(13.0)).color(p.text))
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-            if ui.add(cancel).clicked() {
+            if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() {
                 match self.job.take() {
                     Some(job) => {
                         let _ = dispatch("project.new.cancel", json!({ "job": job }));
@@ -1219,17 +1213,9 @@ impl NewProjectDialog {
                 if ui.add_enabled(ready, primary).clicked() {
                     self.primary(dispatch);
                 }
-                if self.page > 0 {
-                    let back = egui::Button::new(
-                        RichText::new(t!("ide-new-project-previous")).font(theme::regular(13.0)).color(p.text),
-                    )
-                    .min_size(vec2(84.0, 30.0))
-                    .corner_radius(6)
-                    .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, p.button_border));
-                    if ui.add_enabled(self.job.is_none(), back).clicked() {
-                        self.page -= 1;
-                    }
+                let previous = |ui: &mut Ui| super::vcs::secondary_button(ui, p, &t!("ide-new-project-previous"));
+                if self.page > 0 && ui.add_enabled_ui(self.job.is_none(), previous).inner.clicked() {
+                    self.page -= 1;
                 }
                 if ready
                     && !self.searching

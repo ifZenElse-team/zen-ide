@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use egui::{Align2, Color32, CursorIcon, FontId, Key, Modifiers, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
+use egui::{Align2, CursorIcon, FontId, Key, Modifiers, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
 use zen_core::{Registry, Session};
 use zen_i18n::t;
@@ -545,13 +545,7 @@ impl ProblemPopups {
                     if ui.add_enabled(count > 0, ok).clicked() {
                         apply = true;
                     }
-                    let label = egui::RichText::new(t!("settings-cancel"));
-                    let back = egui::Button::new(label.font(theme::regular(13.0)).color(p.text))
-                        .min_size(vec2(84.0, 30.0))
-                        .corner_radius(6)
-                        .fill(Color32::TRANSPARENT)
-                        .stroke(Stroke::new(1.0, p.button_border));
-                    if ui.add(back).clicked() {
+                    if super::vcs::secondary_button(ui, p, &t!("settings-cancel")).clicked() {
                         cancel = true;
                     }
                 });
