@@ -41,7 +41,8 @@ to be reconsidered as a whole, and said that the mascot is superfluous there.
    (`ui-monospace`), so a page downloads no font. Sizes are in `rem`, so the visitor's text size
    scales the layout.
 5. **Colours.** Light and dark follow `prefers-color-scheme` unless the visitor chooses Light or
-   Dark under Theme in the footer of every page (System is the default). The choice sets
+   Dark with the theme button at the end of every page's navigation (System is the default; each
+   press moves System → Light → Dark, and the button's name says the choice and what a press does). The choice sets
    `data-theme` on `<html>`, is applied by a few lines in `<head>` before the first paint, and is
    kept in the browser's `localStorage` only; nothing is sent anywhere, and without JavaScript or
    storage the site follows the system. The product picture follows the theme in use: two images,

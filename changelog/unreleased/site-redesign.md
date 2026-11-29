@@ -8,8 +8,8 @@
   system; one stylesheet, `deploy/releases/site/site.css`, serves the landing page, the changelog,
   the privacy page and the guide (`cargo xtask site-docs`), whose chapters now link to the previous
   and next one. The pages use the system's fonts and load nothing from another host. The
-  accent is the indigo of the Zen IDE mark, and a Theme choice in the footer (System, Light,
-  Dark) is kept in the browser.
+  accent is the indigo of the Zen IDE mark, and a theme button in the navigation (System,
+  Light, Dark) is kept in the browser.
 
 ### Removed
 

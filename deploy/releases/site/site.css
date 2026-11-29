@@ -43,7 +43,7 @@
   --section-gap: clamp(3.5rem, 2.5rem + 3vw, 5.5rem);
 }
 
-/* The theme: the visitor's system decides, unless the visitor chose Light or Dark in the footer,
+/* The theme: the visitor's system decides, unless the visitor chose Light or Dark with the button in the navigation,
    which sets data-theme on <html> (site.js; the choice is kept in this browser only). */
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -262,6 +262,9 @@ h1, h2, h3, h4 { color: var(--text); margin: 0; font-weight: 700; }
 .nav-links a:hover { color: var(--text); }
 .nav-links a[aria-current="page"] { color: var(--text); font-weight: 600; }
 .nav .button { margin-left: 0.5rem; }
+@media (max-width: 30rem) {
+  .nav-links .roomy { display: none; }
+}
 @media (max-width: 40rem) {
   .nav-links .wide { display: none; }
   .nav-links a { padding: 0.375rem 0.5rem; }
@@ -728,34 +731,30 @@ html:not(.js) .pane .meta { display: none; }
 .section-head.flush { margin-bottom: 0; }
 .section-title { margin: 2.75rem 0 0; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; }
 
-.footer-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin: 0 0 1.25rem; }
-.footer-top .footer-links { margin: 0; }
-.theme-switch { display: inline-flex; align-items: center; gap: 0.5rem; }
-.theme-switch .label { margin: 0; }
-.theme-switch .options { display: inline-flex; gap: 0.125rem; padding: 0.1875rem; border-radius: 999px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
-.theme-switch button {
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: 0.25rem;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--text-2);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 120ms ease-out;
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
 }
-.theme-switch button:hover { color: var(--text); }
-.theme-switch button:active { transform: scale(0.96); transition-duration: 0ms; }
-.theme-switch button[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: var(--shadow-1); }
-html:not(.js) .theme-switch { display: none; }
-@media (prefers-contrast: more) {
-  .theme-switch .options { box-shadow: inset 0 0 0 1px var(--line-strong); }
-  .theme-switch button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--line-strong); }
-}
+.theme-toggle:hover { color: var(--text); background: var(--bg-sunken); }
+.theme-toggle:active { transform: scale(0.92); background: var(--bg-sunken); transition-duration: 0ms; }
+.theme-toggle svg { width: 1.25rem; height: 1.25rem; display: none; }
+.theme-toggle[data-choice="system"] .i-system,
+.theme-toggle[data-choice="light"] .i-light,
+.theme-toggle[data-choice="dark"] .i-dark { display: block; }
+html:not(.js) .theme-toggle { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .theme-switch button:active { transform: none; }
+  .theme-toggle:active { transform: none; }
 }

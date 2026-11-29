@@ -1,13 +1,14 @@
 (function () {
   "use strict";
   var KEY = "zen-theme";
+  var ORDER = ["system", "light", "dark"];
+  var NAMES = { system: "System", light: "Light", dark: "Dark" };
+  var COLORS = { light: "#FBFBFC", dark: "#161719" };
   var root = document.documentElement;
-  var group = document.querySelector(".theme-switch");
-  if (!group) return;
-  var buttons = Array.prototype.slice.call(group.querySelectorAll("button[data-theme-choice]"));
+  var toggle = document.querySelector("[data-theme-toggle]");
+  if (!toggle) return;
   var metas = Array.prototype.slice.call(document.querySelectorAll('meta[name="theme-color"]'));
   var original = metas.map(function (meta) { return meta.getAttribute("content"); });
-  var colors = { light: "#FBFBFC", dark: "#161719" };
 
   function stored() {
     try {
@@ -23,22 +24,22 @@
       else window.localStorage.setItem(KEY, choice);
     } catch (e) {}
   }
+  function next(choice) {
+    return ORDER[(ORDER.indexOf(choice) + 1) % ORDER.length];
+  }
   function apply(choice) {
     if (choice === "light" || choice === "dark") root.setAttribute("data-theme", choice);
     else root.removeAttribute("data-theme");
-    metas.forEach(function (meta, i) {
-      meta.setAttribute("content", colors[choice] || original[i]);
-    });
-    buttons.forEach(function (button) {
-      button.setAttribute("aria-pressed", String(button.getAttribute("data-theme-choice") === choice));
-    });
+    metas.forEach(function (meta, i) { meta.setAttribute("content", COLORS[choice] || original[i]); });
+    var label = "Theme: " + NAMES[choice] + ". Switch to " + NAMES[next(choice)];
+    toggle.setAttribute("data-choice", choice);
+    toggle.setAttribute("aria-label", label);
+    toggle.setAttribute("title", label);
   }
-  buttons.forEach(function (button) {
-    button.addEventListener("click", function () {
-      var choice = button.getAttribute("data-theme-choice");
-      remember(choice);
-      apply(choice);
-    });
+  toggle.addEventListener("click", function () {
+    var choice = next(toggle.getAttribute("data-choice") || "system");
+    remember(choice);
+    apply(choice);
   });
   apply(stored());
 })();

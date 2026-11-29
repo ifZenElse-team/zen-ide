@@ -203,9 +203,14 @@ const TEMPLATE: &str = r##"<!doctype html>
         <li class="wide"><a href="/#products">Products</a></li>
         <li><a href="/docs/" aria-current="page">Docs</a></li>
         <li class="wide"><a href="/changelog.html">Changelog</a></li>
-        <li><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
+        <li class="roomy"><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
       </ul>
     </nav>
+    <button type="button" class="theme-toggle" data-theme-toggle data-choice="system" aria-label="Theme: System. Switch to Light" title="Theme: System. Switch to Light">
+      <svg class="i-system" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.25" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3.75a6.25 6.25 0 0 1 0 12.5Z" fill="currentColor"/></svg>
+      <svg class="i-light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.25v1.9M10 15.85v1.9M2.25 10h1.9M15.85 10h1.9M4.52 4.52l1.34 1.34M14.14 14.14l1.34 1.34M4.52 15.48l1.34-1.34M14.14 5.86l1.34-1.34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <svg class="i-dark" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.9 12.6A6.6 6.6 0 0 1 7.4 4.1a6.6 6.6 0 1 0 8.5 8.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </button>
     <a class="button small" href="/#install">Install</a>
   </div>
 </header>
@@ -227,23 +232,13 @@ const TEMPLATE: &str = r##"<!doctype html>
 
 <footer class="footer">
   <div class="wrap">
-    <div class="footer-top">
-      <ul class="footer-links">
-        <li><a href="/docs/">Documentation</a></li>
-        <li><a href="/changelog.html">Changelog</a></li>
-        <li><a href="/privacy/">Privacy</a></li>
-        <li><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
-        <li><a href="https://github.com/ifZenElse-team/zen-ide#license">Licence</a></li>
-      </ul>
-      <div class="theme-switch" role="group" aria-labelledby="theme-label">
-        <span class="label" id="theme-label">Theme</span>
-        <span class="options">
-          <button type="button" data-theme-choice="system" aria-pressed="true">System</button>
-          <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
-          <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
-        </span>
-      </div>
-    </div>
+    <ul class="footer-links">
+      <li><a href="/docs/">Documentation</a></li>
+      <li><a href="/changelog.html">Changelog</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+      <li><a href="https://github.com/ifZenElse-team/zen-ide">GitHub</a></li>
+      <li><a href="https://github.com/ifZenElse-team/zen-ide#license">Licence</a></li>
+    </ul>
     <p>Zen IDE is made by <strong>ifzenelse</strong>. Code licensed under MIT or Apache-2.0, at your option.</p>
     <p class="legal">Rust is a trademark of the Rust Foundation. Oracle, Java, MySQL, and NetSuite are registered trademarks of Oracle and/or its affiliates. Kotlin® is a registered trademark of the Kotlin Foundation. Other names may be trademarks of their respective owners. Zen IDE is an independent project and is not affiliated with, sponsored by or endorsed by any of them or by any other IDE vendor.</p>
   </div>
@@ -280,15 +275,21 @@ mod tests {
     const NOTICE: &str = "Zen IDE is an independent project and is not affiliated with, sponsored by or endorsed by";
 
     fn assert_theme_choice(html: &str, file: &str) {
-        let head = html.split("</head>").next().unwrap_or_default();
+        let (head, body) = html.split_once("</head>").unwrap_or_default();
         assert!(
             head.contains("localStorage.getItem(\"zen-theme\")"),
             "{file}: the theme is set before the first paint"
         );
-        assert!(html.contains("class=\"theme-switch\" role=\"group\""), "{file}: the theme choice");
-        for choice in ["system", "light", "dark"] {
-            assert!(html.contains(&format!("data-theme-choice=\"{choice}\"")), "{file}: {choice}");
-        }
+        let navigation = body.split("</header>").next().unwrap_or_default();
+        assert!(
+            navigation.contains("class=\"theme-toggle\" data-theme-toggle"),
+            "{file}: the theme choice in the navigation"
+        );
+        assert!(
+            navigation.contains("aria-label=\"Theme: System. Switch to Light\""),
+            "{file}: its name says what a press does"
+        );
+        assert_eq!(html.matches("data-theme-toggle").count(), 1, "{file}: one theme choice on a page");
     }
 
     fn texts<'a>(html: &'a str, open: &str, close: &str) -> Vec<&'a str> {
