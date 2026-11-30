@@ -33,5 +33,8 @@ zen-syntax.workspace = true
 zen-lsp = { workspace = true, features = ["fake"] }
 zen-run = { workspace = true, features = ["fake"] }
 
+[build-dependencies]
+zen-windows-resource.workspace = true
+
 [lints]
 workspace = true

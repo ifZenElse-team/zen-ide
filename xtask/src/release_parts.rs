@@ -34,13 +34,16 @@ pub(crate) fn matrix_json(plan: &Plan) -> serde_json::Value {
             serde_json::json!({ "name": names.join(" and "), "parts": ids.join(" ") })
         })
         .collect();
-    let mut cross = Vec::new();
-    for (platform, system) in [("linux", "Linux"), ("windows", "Windows")] {
-        let toolbox = plan.toolbox.is_some().then_some(("toolbox", "Zen Toolbox"));
-        for (id, name) in IDES.iter().map(|ide| (ide.0, ide.1)).chain(toolbox) {
-            cross.push(serde_json::json!({ "name": format!("{name} for {system}"), "part": id, "platform": platform }));
-        }
-    }
+    let toolbox = plan.toolbox.is_some().then_some(("toolbox", "Zen Toolbox"));
+    let products: Vec<(&str, &str)> = IDES.iter().map(|ide| (ide.0, ide.1)).chain(toolbox).collect();
+    let cross: Vec<serde_json::Value> = products
+        .iter()
+        .map(|(id, name)| serde_json::json!({ "name": format!("{name} for Linux"), "part": id, "platform": "linux" }))
+        .collect();
+    let windows: Vec<serde_json::Value> = products
+        .iter()
+        .map(|(id, name)| serde_json::json!({ "name": format!("{name} for Windows"), "part": id }))
+        .collect();
     let mut extras = Vec::new();
     if plan.toolbox.is_some() {
         extras.push("toolbox");
@@ -48,7 +51,7 @@ pub(crate) fn matrix_json(plan: &Plan) -> serde_json::Value {
     if !plan.plugins.is_empty() {
         extras.push("plugins");
     }
-    serde_json::json!({ "macos": macos, "cross": cross, "extras": extras.join(" ") })
+    serde_json::json!({ "macos": macos, "cross": cross, "windows": windows, "extras": extras.join(" ") })
 }
 
 pub(crate) fn matrix(tag: &str, version: &str, dry_run: bool, ci: &crate::ci_host::Ci) -> Result<(), String> {
@@ -202,12 +205,21 @@ pub(crate) fn part(version: &str, what: &str, platform: &str, dry_run: bool) -> 
     let parts = std::path::absolute(PARTS_DIR).map_err(|error| error.to_string())?;
     let gate = part_gate(dry_run);
     if dry_run {
-        crate::release::check_source()?;
+        match crate::release::dry_run_source_problem()? {
+            None => println!("==> A dry run: the source check passed"),
+            Some(problem) => println!(
+                "==> A dry run: a release of this commit would be refused now ({problem}); the dry run builds it anyway"
+            ),
+        }
         println!(
-            "==> A dry run: the source check passed; the quality gate is not run here, and build.json records it as \
-             `{}`, which nothing publishes",
+            "==> The quality gate is not run here, and build.json records it as `{}`, which nothing publishes",
             gate.recorded()
         );
+    }
+    if what != "plugins"
+        && let Some(problem) = windows_part_problem(platform, crate::native::builds_windows_natively())
+    {
+        return Err(problem);
     }
     if what == "plugins" {
         let plan = crate::release_ci::plan(version)?;
@@ -245,6 +257,14 @@ pub(crate) fn part(version: &str, what: &str, platform: &str, dry_run: bool) -> 
         Platform::Macos => crate::release::build_ide(product.id, &version, notes, &folder, gate),
         other => crate::native::build(&product, &version, other, &folder, gate, notes),
     }
+}
+
+pub(crate) fn windows_part_problem(platform: &str, native: bool) -> Option<String> {
+    (platform == "windows" && !native).then(|| {
+        "a release's Windows part is built natively on Windows, for x86_64-pc-windows-msvc (ADR-0306); this is \
+         not a Windows machine. The cross-build with MinGW-w64 is `cargo xtask release-build ... --platform windows`"
+            .to_owned()
+    })
 }
 
 pub(crate) fn part_gate(dry_run: bool) -> Gate {
@@ -469,15 +489,29 @@ mod tests {
         assert_eq!(macos[0]["name"], "GoGarden and RustRonin");
         let built: Vec<&str> = macos.iter().flat_map(|job| job["parts"].as_str().unwrap().split(' ')).collect();
         assert_eq!(built, IDES.iter().map(|ide| ide.0).collect::<Vec<_>>(), "every IDE once");
-        assert_eq!(ides_only["cross"].as_array().unwrap().len(), IDES.len() * 2);
+        assert_eq!(ides_only["cross"].as_array().unwrap().len(), IDES.len());
         assert_eq!(
             ides_only["cross"][0],
             serde_json::json!({ "name": "GoGarden for Linux", "part": "gogarden", "platform": "linux" })
         );
+        assert_eq!(ides_only["windows"].as_array().unwrap().len(), IDES.len());
+        assert_eq!(ides_only["windows"][0], serde_json::json!({ "name": "GoGarden for Windows", "part": "gogarden" }));
+        let on_windows: Vec<&str> =
+            ides_only["windows"].as_array().unwrap().iter().map(|job| job["part"].as_str().unwrap()).collect();
+        assert_eq!(on_windows, IDES.iter().map(|ide| ide.0).collect::<Vec<_>>(), "every IDE on a Windows runner");
+        assert!(
+            ides_only["cross"].as_array().unwrap().iter().all(|job| job["platform"] == "linux"),
+            "only Linux is cross-built"
+        );
         assert_eq!(ides_only["extras"], "");
 
         let everything = matrix_json(&planned(Some("0.3.21"), &[("json", "0.1.3")]));
-        assert_eq!(everything["cross"].as_array().unwrap().len(), (IDES.len() + 1) * 2);
+        assert_eq!(everything["cross"].as_array().unwrap().len(), IDES.len() + 1);
+        assert_eq!(everything["windows"].as_array().unwrap().len(), IDES.len() + 1);
+        assert_eq!(
+            everything["windows"][IDES.len()],
+            serde_json::json!({ "name": "Zen Toolbox for Windows", "part": "toolbox" })
+        );
         assert_eq!(everything["extras"], "toolbox plugins");
         assert_eq!(matrix_json(&planned(None, &[("json", "0.1.3")]))["extras"], "plugins");
         assert!(!serde_json::to_string(&everything).unwrap().contains('\n'), "one line, for the job's output");
@@ -548,6 +582,15 @@ mod tests {
         assert_eq!(group(&record("ide", "gogarden", "26.11.1", "linux-x86_64"), "26.11.1"), "ides-26.11.1");
         assert_eq!(group(&record("toolbox", "toolbox", "0.3.21", "macos-aarch64"), "26.11.1"), "toolbox");
         assert_eq!(group(&record("plugin", "json", "0.1.3", "wasm32"), "26.11.1"), "plugins");
+    }
+
+    #[test]
+    fn a_releases_windows_part_is_built_only_on_windows() {
+        assert_eq!(windows_part_problem("windows", true), None);
+        let refused = windows_part_problem("windows", false).unwrap();
+        assert!(refused.contains("natively on Windows") && refused.contains("--platform windows"), "{refused}");
+        assert_eq!(windows_part_problem("linux", false), None);
+        assert_eq!(windows_part_problem("macos", false), None);
     }
 
     #[test]

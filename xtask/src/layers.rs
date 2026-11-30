@@ -55,6 +55,7 @@ pub(crate) const REGISTRY: &[(&str, Kind)] = &[
     ("zen-mascot", Kind::Platform(0)),
     ("zen-spell", Kind::Platform(0)),
     ("zen-secrets", Kind::Platform(0)),
+    ("zen-windows-resource", Kind::Platform(0)),
     ("zen-net", Kind::Platform(1)),
     ("zen-syntax", Kind::Platform(1)),
     ("zen-project", Kind::Platform(1)),

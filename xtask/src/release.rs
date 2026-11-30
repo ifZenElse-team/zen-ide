@@ -61,6 +61,22 @@ pub(crate) fn gate() -> Result<(), String> {
 }
 
 pub(crate) fn check_source() -> Result<(), String> {
+    let (branch, dirty, pushed, any_branch) = source_facts()?;
+    match source_problem(&branch, dirty, pushed, any_branch) {
+        Some(problem) => Err(format!("{problem}; nothing was released")),
+        None => Ok(()),
+    }
+}
+
+pub(crate) fn dry_run_source_problem() -> Result<Option<String>, String> {
+    let (branch, dirty, pushed, any_branch) = source_facts()?;
+    if dirty {
+        return Err("there are uncommitted changes; commit them first; nothing was built".to_owned());
+    }
+    Ok(source_problem(&branch, false, pushed, any_branch))
+}
+
+fn source_facts() -> Result<(String, bool, bool, bool), String> {
     let git = |args: &[&str]| {
         Command::new("git")
             .args(args)
@@ -73,10 +89,7 @@ pub(crate) fn check_source() -> Result<(), String> {
     let _ = git(&["fetch", "--quiet", "origin", "main"]);
     let pushed = git(&["merge-base", "--is-ancestor", "HEAD", "origin/main"]).is_ok_and(|(ok, _)| ok);
     let any_branch = std::env::var("ZEN_RELEASE_ANY_BRANCH").is_ok_and(|value| value == "1");
-    match source_problem(&branch, !changes.is_empty(), pushed, any_branch) {
-        Some(problem) => Err(format!("{problem}; nothing was released")),
-        None => Ok(()),
-    }
+    Ok((branch, !changes.is_empty(), pushed, any_branch))
 }
 
 fn source_problem(branch: &str, dirty: bool, pushed: bool, any_branch: bool) -> Option<String> {
@@ -971,7 +984,7 @@ fn build_driver_program(
         other => {
             build.args(crate::native::cargo_build(other, &package));
             if other == crate::native::Platform::Windows {
-                build.env("CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER", crate::native::windows_linker());
+                crate::native::windows_build_environment(&mut build);
             }
             let exe =
                 if other == crate::native::Platform::Windows { format!("{package}.exe") } else { package.clone() };

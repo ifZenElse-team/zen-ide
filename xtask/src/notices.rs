@@ -393,7 +393,7 @@ fn folders(parent: &Path, marker: &str) -> Vec<String> {
 pub(crate) fn everything_shipped() -> Result<Vec<Shipped>, String> {
     let root = root();
     let mut shipped = Vec::new();
-    for target in [None, Some(LINUX), Some(WINDOWS)] {
+    for target in [None, Some(LINUX), Some(WINDOWS), Some(crate::native::WINDOWS_MSVC)] {
         for (id, _, _) in crate::release::IDES {
             shipped.extend(ide_shipped(id, target)?);
         }
@@ -666,7 +666,7 @@ fn clean_entry(path: &str) -> String {
     path.trim_start_matches("./").trim_end_matches('/').to_owned()
 }
 
-fn tar_entries(gzipped: &[u8]) -> Result<Vec<String>, String> {
+pub(crate) fn tar_entries(gzipped: &[u8]) -> Result<Vec<String>, String> {
     let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(gzipped));
     let mut names = Vec::new();
     for entry in archive.entries().map_err(|error| error.to_string())? {
@@ -678,12 +678,9 @@ fn tar_entries(gzipped: &[u8]) -> Result<Vec<String>, String> {
 }
 
 fn zip_entries(path: &Path) -> Result<Vec<String>, String> {
-    let output =
-        Command::new("unzip").arg("-Z1").arg(path).output().map_err(|error| format!("cannot run unzip: {error}"))?;
-    if !output.status.success() {
-        return Err(format!("unzip cannot read {}", path.display()));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).lines().map(clean_entry).collect())
+    let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let names = crate::archive::zip_names(&bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok(names.iter().map(|name| clean_entry(name)).collect())
 }
 
 fn deb_entries(deb: &[u8]) -> Result<Vec<String>, String> {

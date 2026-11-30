@@ -1,0 +1,11 @@
+[package]
+name = "zen-windows-resource"
+description = "Zen Platform, layer L0: the icon and version resource of the Windows programs, written by their build scripts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

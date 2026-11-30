@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 
 mod adr;
+mod archive;
 mod bench;
 mod calendar;
 mod changelog;
@@ -22,6 +23,7 @@ mod mascot;
 mod msi;
 mod native;
 mod notices;
+mod pe;
 mod release;
 mod release_ci;
 mod release_flow;
@@ -31,6 +33,7 @@ mod site_publish;
 mod spelling;
 mod unreleased;
 mod windows;
+mod windows_start;
 
 const TASKS: &[(&str, &str)] = &[
     (
