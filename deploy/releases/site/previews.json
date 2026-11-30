@@ -1,3 +1,15 @@
 {
-  "previews": []
+  "previews": [
+    {
+      "file": "Zen-Toolbox-0.3.18-windows-x86_64.msi",
+      "label": "Installer (preview, unsigned)",
+      "note": "It installs Zen Toolbox for your user, without administrator rights, with a Start menu shortcut; removing it from the installed apps keeps your IDEs and settings.",
+      "platform": "windows-x86_64",
+      "product": "toolbox",
+      "sha256": "a856c3dd67889924ed24369a9bbbd330a7e4c175f748e5304e7ad41c81263a1e",
+      "tag": "toolbox-windows-preview-0.3.18",
+      "url": "https://github.com/ifZenElse-team/zen-ide/releases/download/toolbox-windows-preview-0.3.18/Zen-Toolbox-0.3.18-windows-x86_64.msi",
+      "version": "0.3.18"
+    }
+  ]
 }
