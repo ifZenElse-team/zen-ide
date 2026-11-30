@@ -128,6 +128,7 @@ else
   say "Drawing the window on Xwayland under a headless weston"
   XDG_RUNTIME_DIR="$(mktemp -d)"
   export XDG_RUNTIME_DIR
+  mkdir -p -m 1777 /tmp/.X11-unix
   weston --backend=headless --renderer=pixman --width=1600 --height=1000 --socket=zen-check --xwayland \
     --idle-time=0 >/tmp/weston.log 2>&1 &
   weston=$!
