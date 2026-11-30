@@ -123,8 +123,13 @@ without `--out` the folder is `target/release-build/trial-<version>/`. What it h
 
 - **macOS** (the default platform, on a Mac): the application as `<product>-<version>-macos-aarch64.tar.gz`
   (`GoGarden.app` inside, signed ad hoc) and `build.json`; for Zen Toolbox also the disk image.
-- **Linux:** `<product>-<version>-linux-x86_64.tar.gz` and the Debian package
-  `<product>_<version>_amd64.deb`.
+- **Linux:** `<product>-<version>-linux-x86_64.tar.gz`, the Debian package
+  `<package>_<version>_amd64.deb`, the RPM package `<package>-<version>-1.x86_64.rpm`, the Arch Linux
+  package `<package>-<version>-1-x86_64.pkg.tar.zst` and `<product>-<version>-linux-x86_64.sha256`,
+  the SHA-256 of those four ([ADR-0307](adr/0307-rpm-and-arch-linux-packages.md)). The packages are
+  written by xtask in Rust, so a Mac makes them as well as Linux. `cargo xtask linux-packages check
+  <folder>` installs, starts and removes each one in Docker containers of their distributions, as the
+  release jobs do (it needs Docker and an x86_64 machine).
 - **Windows:** `<Name>-<version>-windows-x86_64.zip`, with `bin\<program>.exe`.
 
 The Linux and Windows packages are cross-built, on a Mac or on Linux, as the release does

@@ -493,10 +493,20 @@ maintainer's machine.
 - **Linux x86_64:** `cargo zigbuild --target x86_64-unknown-linux-gnu.2.35`: glibc 2.35, so the
   binaries run on Ubuntu 22.04 and later; X11, xkbcommon and Wayland are loaded from the desktop.
   The build is `bin/<executable>` (with the bundled plug-ins in `Resources/plugins` for an IDE),
-  published as the `linux-x86_64` platform of the version, and a Debian package,
-  `<package>_<version>_amd64.deb` (`zen-toolbox`, `gogarden`...), built in xtask without dpkg: the
-  files in `/opt/<package>`, the command in `/usr/bin`, a desktop entry and a 256 px icon, all
-  owned by root.
+  published as the `linux-x86_64` platform of the version, and three packages of the same files,
+  built in xtask without the distributions' tools ([ADR-0307](adr/0307-rpm-and-arch-linux-packages.md)):
+  the Debian package `<package>_<version>_amd64.deb`, the RPM package
+  `<package>-<version>-1.x86_64.rpm` (Fedora, RHEL 10 and its rebuilds, openSUSE) and the Arch Linux
+  package `<package>-<version>-1-x86_64.pkg.tar.zst` (`zen-toolbox`, `gogarden`...): the files in
+  `/opt/<package>`, the command in `/usr/bin`, a desktop entry and a 256 px icon, all owned by root.
+  `<id>-<version>-linux-x86_64.sha256` lists the SHA-256 of the packages and of the archive (role
+  `installer-checksum`); the website's Linux tab reads it. Each release job for Linux then runs
+  `cargo xtask linux-packages check` on its build: every package is installed in a container of its
+  distributions (images pinned by digest: Ubuntu 22.04 and Debian 13 for the `.deb`, Fedora 43,
+  AlmaLinux 10 and openSUSE Leap 16.0 for the `.rpm`, Arch Linux for the `.pkg.tar.zst`), its files
+  and the `/usr/bin` link are checked, the IDE answers `--version`, the program draws its window under
+  Xvfb (`ZEN_UI_SCREENSHOT`), and the package is removed with nothing of it left; the archive is
+  unpacked and run the same way on Debian, Fedora and Arch. A failure stops the job.
 - **Windows x86_64:** `cargo build --target x86_64-pc-windows-gnu` with MinGW-w64's linker: the
   release as Zen Toolbox installs it (`bin/<product>.exe`, the plug-ins in `Resources/plugins`),
   published as the `windows-x86_64` platform, and `<Name>-<version>-windows-x86_64.zip` for the
@@ -512,7 +522,8 @@ maintainer's machine.
   one (`<id>-<version>-linux`). `release-publish` verifies every build first (files, commit, tree,
   gate), publishes macOS first, and keeps the IDEs all or nothing: each platform in the set has every
   IDE once, and a Linux or Windows build of a version not yet published for macOS is refused unless
-  its macOS build is published with it. The `.deb` and `.zip` are uploaded for download.
+  its macOS build is published with it. The packages, the `.sha256` list and the `.zip` are uploaded
+  for download.
 - The tools are listed in [development.md](development.md) (the runner's machine). A clean Linux
   build of an IDE takes about 6 minutes on the release runner, a Windows one about 7.
 - **Fallback:** `cargo xtask release-linux <product> <version>` and `release-windows` still build in
@@ -595,7 +606,8 @@ Mac; Docker is needed only for Linux and Windows.
    `cargo xtask release-build ... --platform linux` or `windows`, then
    `cargo xtask release-publish --from <out>` (above); the Docker commands `release-linux` and
    `release-windows` are the fallback. Then check the Linux packages on a clean
-   Ubuntu (they cannot be run on the Mac): install the published `.deb` with `apt` and start it
+   Ubuntu (they cannot be run on the Mac; the release jobs have already installed every package in its
+   distributions, above): install the published `.deb` with `apt` and start it
    under a virtual display.
 
    ```sh

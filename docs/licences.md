@@ -11,7 +11,7 @@ says where they come from, where they land, and what to do when the check fails.
 |---|---|
 | macOS application (an IDE, Zen Toolbox), in its `.tar.gz` and the disk image | `Contents/Resources/Licenses/` |
 | Linux and Windows downloads (`.tar.gz`, `.zip`) | `Licenses/` next to `bin/` |
-| Linux package (`.deb`) | `/opt/<package>/Licenses/` and `/usr/share/doc/<package>/copyright` |
+| Linux packages (`.deb`, `.rpm`, `.pkg.tar.zst`) | `/opt/<package>/Licenses/` and `/usr/share/doc/<package>/copyright` |
 | Plug-in module (`.wasm`), bundled or from the catalog | the custom section `zen-licences` |
 | Database driver program (`zen-db-<id>`) | inside the program: `zen-db-<id> --licences` prints them |
 

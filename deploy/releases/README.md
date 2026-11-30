@@ -24,8 +24,10 @@ not notarised yet, so Gatekeeper blocks a downloaded `.dmg`), or on Windows the 
 archive. Its script reads `/releases/manifest.json` and picks, for each download, the newest release on the
 `stable` channel with an artifact for that platform. The three install panes have one structure:
 Zen Toolbox first (the command; on Windows `Zen-Toolbox-<version>-windows-x86_64.zip`; Zen Toolbox's
-`.dmg` and `.deb` as files), then every IDE the manifest lists, for that system: the manifest's
-archive on macOS, `<id>_<version>_amd64.deb` and the archive on Linux,
+`.dmg` as a file, on Linux its packages and archive as files), then every IDE the manifest lists, for that system: the manifest's
+archive on macOS; on Linux the files `<id>-<version>-linux-x86_64.sha256` lists (the `.deb`, `.rpm`
+and `.pkg.tar.zst` packages and the archive), each with its SHA-256, or the `.deb` and the archive
+when a release has no such list,
 `<Name>-<version>-windows-x86_64.zip` on Windows, all uploaded next to the artifacts. No IDE is named
 in the HTML; a test in `xtask/src/site.rs` keeps it so. Without JavaScript the commands are shown for every system and the
 download buttons are hidden. Edit `site/` to change it; the workflow Site publishes it on its own
