@@ -505,7 +505,8 @@ maintainer's machine.
   distributions (images pinned by digest: Ubuntu 22.04 and Debian 13 for the `.deb`, Fedora 43,
   AlmaLinux 10 and openSUSE Leap 16.0 for the `.rpm`, Arch Linux for the `.pkg.tar.zst`), its files
   and the `/usr/bin` link are checked, the IDE answers `--version`, the program draws its window under
-  Xvfb (`ZEN_UI_SCREENSHOT`), and the package is removed with nothing of it left; the archive is
+  Xvfb (`ZEN_UI_SCREENSHOT`; on AlmaLinux 10, which has no Xvfb, on Xwayland under a headless weston
+  from EPEL), and the package is removed with nothing of it left; the archive is
   unpacked and run the same way on Debian, Fedora and Arch. A failure stops the job.
 - **Windows x86_64:** `cargo build --target x86_64-pc-windows-gnu` with MinGW-w64's linker: the
   release as Zen Toolbox installs it (`bin/<product>.exe`, the plug-ins in `Resources/plugins`),
