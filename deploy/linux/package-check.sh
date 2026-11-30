@@ -32,13 +32,16 @@ case "$family" in
       libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 >/dev/null ;;
   dnf)
     . /etc/os-release
-    case " $ID $ID_LIKE " in
+    server=xorg-x11-server-Xvfb
+    case " $ID ${ID_LIKE:-} " in
       *" rhel "*)
-        # RHEL 10 and its rebuilds ship no Xvfb; EPEL has it.
+        # RHEL 10 and its rebuilds ship no Xvfb: the window is drawn on Xwayland under a headless
+        # weston (EPEL), started by xwayland-run.
         dnf install -y -q epel-release >/dev/null
-        dnf config-manager --set-enabled crb >/dev/null 2>&1 || true ;;
+        dnf config-manager --set-enabled crb >/dev/null 2>&1 || true
+        server="xwayland-run weston xorg-x11-server-Xwayland" ;;
     esac
-    dnf install -y -q findutils tar gzip xorg-x11-server-Xvfb mesa-dri-drivers mesa-libEGL mesa-libGL \
+    dnf install -y -q findutils tar gzip $server mesa-dri-drivers mesa-libEGL mesa-libGL \
       libX11 libxkbcommon libxkbcommon-x11 libXcursor libXi libXrandr >/dev/null ;;
   zypper)
     zypper --non-interactive --quiet install findutils tar gzip xorg-x11-server-Xvfb Mesa-dri Mesa-libEGL1 \
@@ -111,14 +114,23 @@ if [ "$KIND" = ide ]; then
   case "$answer" in *"$VERSION"*) ;; *) fail "--version does not say $VERSION" ;; esac
 fi
 
-say "Drawing the window under a virtual display"
-Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
-xvfb=$!
-sleep 3
 rm -f "$SHOT"
-DISPLAY=:99 ZEN_UI_SCREENSHOT="$SHOT" ZEN_UI_SCREENSHOT_DELAY=8 timeout 180 "$program" >/tmp/program.log 2>&1 \
-  || { cat /tmp/program.log; kill "$xvfb" 2>/dev/null || true; fail "the program did not draw its window"; }
-kill "$xvfb" 2>/dev/null || true
+draw() {
+  ZEN_UI_SCREENSHOT="$SHOT" ZEN_UI_SCREENSHOT_DELAY=8 timeout 180 "$@" "$program" >/tmp/program.log 2>&1
+}
+if command -v Xvfb >/dev/null 2>&1; then
+  say "Drawing the window under Xvfb"
+  Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+  xvfb=$!
+  sleep 3
+  DISPLAY=:99 draw || { cat /tmp/program.log; kill "$xvfb" 2>/dev/null || true; fail "the program did not draw its window"; }
+  kill "$xvfb" 2>/dev/null || true
+else
+  say "Drawing the window on Xwayland under a headless weston (xwayland-run)"
+  XDG_RUNTIME_DIR="$(mktemp -d)"
+  export XDG_RUNTIME_DIR
+  draw xwayland-run -- || { cat /tmp/program.log; fail "the program did not draw its window"; }
+fi
 [ "$(head -c 8 "$SHOT" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] || fail "no PNG written"
 [ "$(wc -c <"$SHOT")" -gt 20000 ] || fail "the snapshot is too small to be a drawn window"
 say "The window was drawn: $SHOT ($(wc -c <"$SHOT") bytes)"

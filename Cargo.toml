@@ -229,3 +229,6 @@ overflow-checks = false
 opt-level = 3
 debug-assertions = false
 overflow-checks = false
+# xtask compresses the Arch Linux packages with ruzstd (ADR-0307); unoptimised, that takes minutes.
+[profile.dev.package.ruzstd]
+opt-level = 3
