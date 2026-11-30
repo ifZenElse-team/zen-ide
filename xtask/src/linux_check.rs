@@ -8,7 +8,7 @@ const SCRIPT: &str = "deploy/linux/package-check.sh";
 #[derive(Debug)]
 pub(crate) struct Distribution {
     pub(crate) name: &'static str,
-    pub(crate) image: &'static str,
+    pub(crate) images: &'static [&'static str],
     pub(crate) formats: &'static [Format],
 }
 
@@ -43,32 +43,48 @@ impl Format {
 pub(crate) const DISTRIBUTIONS: &[Distribution] = &[
     Distribution {
         name: "Ubuntu 22.04",
-        image: "public.ecr.aws/docker/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
+        images: &[
+            "mirror.gcr.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
+            "public.ecr.aws/docker/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
+            "docker.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
+        ],
         formats: &[Format::Deb],
     },
     Distribution {
         name: "Debian 13",
-        image: "public.ecr.aws/docker/library/debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+        images: &[
+            "mirror.gcr.io/library/debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+            "public.ecr.aws/docker/library/debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+            "docker.io/library/debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+        ],
         formats: &[Format::Deb, Format::Archive],
     },
     Distribution {
         name: "Fedora 43",
-        image: "quay.io/fedora/fedora:43@sha256:68961998bcfc6617a8e3f83504028d668641542cb8561561362ac1f0aa7e1b02",
+        images: &["quay.io/fedora/fedora:43@sha256:68961998bcfc6617a8e3f83504028d668641542cb8561561362ac1f0aa7e1b02"],
         formats: &[Format::Rpm, Format::Archive],
     },
     Distribution {
         name: "AlmaLinux 10",
-        image: "quay.io/almalinuxorg/almalinux:10@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6",
+        images: &[
+            "quay.io/almalinuxorg/almalinux:10@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6",
+        ],
         formats: &[Format::Rpm],
     },
     Distribution {
         name: "openSUSE Leap 16.0",
-        image: "registry.opensuse.org/opensuse/leap:16.0@sha256:9c88da273b41600dfd12790849dfb198ddefed3a109eaf42ada944afb4282a9d",
+        images: &[
+            "registry.opensuse.org/opensuse/leap:16.0@sha256:9c88da273b41600dfd12790849dfb198ddefed3a109eaf42ada944afb4282a9d",
+        ],
         formats: &[Format::Rpm],
     },
     Distribution {
         name: "Arch Linux",
-        image: "public.ecr.aws/docker/library/archlinux:base@sha256:375a401bb3c6376b37f40b6dfa25067db37ec78d0b7af67ae6315f43a0184a9d",
+        images: &[
+            "mirror.gcr.io/library/archlinux:base@sha256:375a401bb3c6376b37f40b6dfa25067db37ec78d0b7af67ae6315f43a0184a9d",
+            "public.ecr.aws/docker/library/archlinux:base@sha256:375a401bb3c6376b37f40b6dfa25067db37ec78d0b7af67ae6315f43a0184a9d",
+            "docker.io/library/archlinux:base@sha256:375a401bb3c6376b37f40b6dfa25067db37ec78d0b7af67ae6315f43a0184a9d",
+        ],
         formats: &[Format::Pacman, Format::Archive],
     },
 ];
@@ -111,6 +127,20 @@ pub(crate) fn runs(record: &BuildRecord) -> Result<Vec<(&'static Distribution, F
     Ok(runs)
 }
 
+fn pulled(images: &[&'static str]) -> Option<&'static str> {
+    for image in images {
+        for attempt in 1..=2 {
+            println!("==> docker pull {image} (attempt {attempt})");
+            let pulled =
+                Command::new("docker").args(["pull", "-q", image]).status().is_ok_and(|status| status.success());
+            if pulled {
+                return Some(image);
+            }
+        }
+    }
+    None
+}
+
 fn check(folder: &Path, shots: Option<&Path>) -> Result<(), String> {
     let record = record(folder)?;
     let product = crate::cross::product(&record.product)?;
@@ -129,10 +159,14 @@ fn check(folder: &Path, shots: Option<&Path>) -> Result<(), String> {
     for (distribution, format, file) in runs(&record)? {
         let shot =
             format!("{}-{}-{}.png", product.id, distribution.name.replace(' ', "-").to_lowercase(), format.word());
-        println!("\n==> {} {}: {file} on {} ({})", product.name, record.version, distribution.name, distribution.image);
+        println!("\n==> {} {}: {file} on {}", product.name, record.version, distribution.name);
         let started = std::time::Instant::now();
+        let Some(image) = pulled(distribution.images) else {
+            results.push((distribution.name, format.word(), false, 0));
+            continue;
+        };
         let status = Command::new("docker")
-            .args(["run", "--rm", "--pull", "missing", "-v"])
+            .args(["run", "--rm", "--pull", "never", "-v"])
             .arg(format!("{}:/check:ro", folder.display()))
             .arg("-v")
             .arg(format!("{}:/script:ro", script_dir.display()))
@@ -141,7 +175,7 @@ fn check(folder: &Path, shots: Option<&Path>) -> Result<(), String> {
             .args(["-e", &format!("FORMAT={}", format.word()), "-e", &format!("FILE={file}")])
             .args(["-e", &format!("PACKAGE={package}"), "-e", &format!("BINARY={}", product.binary)])
             .args(["-e", &format!("KIND={kind}"), "-e", &format!("VERSION={}", record.version)])
-            .args(["-e", &format!("SHOT=/out/{shot}"), distribution.image, "sh", "/script/package-check.sh"])
+            .args(["-e", &format!("SHOT=/out/{shot}"), image, "sh", "/script/package-check.sh"])
             .status()
             .map_err(|error| format!("cannot run docker: {error}"))?;
         let took = started.elapsed().as_secs();
@@ -168,10 +202,18 @@ mod tests {
     #[test]
     fn every_image_is_pinned_by_its_digest_and_every_format_is_checked_on_its_systems() {
         for distribution in DISTRIBUTIONS {
-            let (_, digest) =
-                distribution.image.split_once("@sha256:").unwrap_or_else(|| panic!("{}", distribution.name));
-            assert!(digest.len() == 64 && digest.chars().all(|c| c.is_ascii_hexdigit()), "{}", distribution.name);
-            assert!(!distribution.image.starts_with("docker.io"), "a registry without pull limits for CI");
+            let digests: Vec<&str> = distribution
+                .images
+                .iter()
+                .map(|image| image.split_once("@sha256:").unwrap_or_else(|| panic!("{image}")).1)
+                .collect();
+            assert!(digests.iter().all(|digest| *digest == digests[0]), "{}: one image everywhere", distribution.name);
+            assert!(
+                digests[0].len() == 64 && digests[0].chars().all(|c| c.is_ascii_hexdigit()),
+                "{}",
+                distribution.name
+            );
+            assert!(!distribution.images[0].starts_with("docker.io"), "Docker Hub only as the last resort");
         }
         let on = |format: Format| DISTRIBUTIONS.iter().filter(|d| d.formats.contains(&format)).count();
         assert_eq!((on(Format::Deb), on(Format::Pacman)), (2, 1));

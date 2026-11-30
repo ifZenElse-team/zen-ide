@@ -35,10 +35,10 @@ case "$family" in
     case "$(. /etc/os-release && echo " $ID ${ID_LIKE:-} ")" in
       *" rhel "*)
         # RHEL 10 and its rebuilds ship no Xvfb: the window is drawn on Xwayland under a headless
-        # weston (EPEL), started by xwayland-run.
+        # weston from EPEL.
         dnf install -y -q epel-release >/dev/null
         dnf config-manager --set-enabled crb >/dev/null 2>&1 || true
-        server="xwayland-run weston xorg-x11-server-Xwayland" ;;
+        server="weston xorg-x11-server-Xwayland" ;;
     esac
     dnf install -y -q findutils tar gzip $server mesa-dri-drivers mesa-libEGL mesa-libGL \
       libX11 libxkbcommon libxkbcommon-x11 libXcursor libXi libXrandr >/dev/null ;;
@@ -125,10 +125,16 @@ if command -v Xvfb >/dev/null 2>&1; then
   DISPLAY=:99 draw || { cat /tmp/program.log; kill "$xvfb" 2>/dev/null || true; fail "the program did not draw its window"; }
   kill "$xvfb" 2>/dev/null || true
 else
-  say "Drawing the window on Xwayland under a headless weston (xwayland-run)"
+  say "Drawing the window on Xwayland under a headless weston"
   XDG_RUNTIME_DIR="$(mktemp -d)"
   export XDG_RUNTIME_DIR
-  draw xwayland-run -- || { cat /tmp/program.log; fail "the program did not draw its window"; }
+  weston --backend=headless --renderer=pixman --width=1600 --height=1000 --socket=zen-check --xwayland \
+    --idle-time=0 >/tmp/weston.log 2>&1 &
+  weston=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S /tmp/.X11-unix/X0 ] && break; sleep 1; done
+  [ -S /tmp/.X11-unix/X0 ] || { cat /tmp/weston.log; fail "weston did not offer Xwayland"; }
+  DISPLAY=:0 draw || { cat /tmp/program.log /tmp/weston.log; kill "$weston" 2>/dev/null || true; fail "the program did not draw its window"; }
+  kill "$weston" 2>/dev/null || true
 fi
 [ "$(head -c 8 "$SHOT" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] || fail "no PNG written"
 [ "$(wc -c <"$SHOT")" -gt 20000 ] || fail "the snapshot is too small to be a drawn window"

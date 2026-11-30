@@ -57,7 +57,9 @@ X11, xkbcommon and OpenGL from the desktop at run time. The `.deb` declares
 4. **zstd from one new dependency, `ruzstd` 0.9 (MIT), xtask only.** It is a pure-Rust zstd encoder
    and decoder; its optional features bring only Rust crates (`twox-hash`, `fastrand`, the standard
    library's workspace shims). Its encoder has one real level, about zstd's level 1, so the Arch
-   package is larger than the `.deb` (about 7.4 MB for 20 MB of program where gzip -6 gives 5.2 MB).
+   package is about a third larger than the `.deb` (GoGarden: 72.6 MB against 54.9 MB; Zen Toolbox:
+   16.7 MB against 12.5 MB). xtask builds `ruzstd` optimised in its development profile; the three
+   packages then take seconds.
    `.pkg.tar.zst` is what pacman expects and every Arch user knows; `.pkg.tar.xz` would need an xz
    encoder, and the pure-Rust one (`lzma-rs`) does not really compress; `.pkg.tar.gz` is accepted by
    pacman but unusual. The `zstd` crate builds C and is banned. The other hashes come from crates
@@ -82,25 +84,29 @@ X11, xkbcommon and OpenGL from the desktop at run time. The `.deb` declares
 8. **Proved on the distributions in CI.** Every Linux release job (`release-parts.yml`, so the
    release and the nightly dry run) and the trial build (`release-build.yml`) run
    `cargo xtask linux-packages check` on the build: for each package, a container of its
-   distributions, images pinned by digest from registries without anonymous pull limits (Ubuntu
+   distributions, images pinned by digest (the official images of Docker Hub are pulled from
+   `mirror.gcr.io` first, then ECR Public, then Docker Hub, the same digest everywhere) (Ubuntu
    22.04 and Debian 13 for the `.deb`; Fedora 43, AlmaLinux 10 and openSUSE Leap 16.0 for the
    `.rpm`, with `zypper install --allow-unsigned-rpm` on openSUSE; Arch Linux for the
    `.pkg.tar.zst`; the archive unpacked on Debian 13, Fedora 43 and Arch Linux). In each,
    `deploy/linux/package-check.sh` installs it with the distribution's package manager, checks the
    files, the `/usr/bin` link and the desktop entry, verifies it (`dpkg --verify`, `rpm -V`,
-   `pacman -Qkk`), runs the IDE's `--version`, draws the window under Xvfb with
-   `ZEN_UI_SCREENSHOT` (Zen Toolbox has no `--version`; its window is its proof), removes the
-   package and checks that nothing named after it is left outside the user's folders. A failure
-   fails the job.
+   `pacman -Qkk`), runs the IDE's `--version`, draws the window with `ZEN_UI_SCREENSHOT` under Xvfb
+   (on AlmaLinux 10, which has no Xvfb, on Xwayland under a headless weston from EPEL; Zen Toolbox has no `--version`, its window is its proof), removes the package and
+   checks that nothing named after it is left outside the user's folders. The Arch Linux container
+   image skips `/usr/share/doc` when it installs (`NoExtract`), which an installed system does not;
+   the check removes that setting first. A failure fails the job. The screenshots are kept with the
+   trial build's artefacts.
 
 ## Consequences
 
 - People on Fedora, RHEL 10 and its rebuilds, openSUSE and Arch Linux install the IDEs and Zen
   Toolbox with their own package manager; everyone else has the archive.
-- A release publishes, per product, three more files for Linux: the `.rpm` (about the size of the
-  `.deb`), the `.pkg.tar.zst` (about a third larger) and the `.sha256` list, roughly 2.4 times the
-  bytes of the `.deb` more per product. Writing them takes seconds; the checks add some minutes to
-  each Linux job, which runs beside the longer macOS jobs.
+- A release publishes, per product, three more files for Linux: the `.rpm` (the size of the
+  `.deb`), the `.pkg.tar.zst` (about a third larger) and the `.sha256` list, about 2.3 times the
+  bytes of the `.deb` more per product (for the six IDEs and Zen Toolbox about 800 MB more per
+  release). Writing them takes seconds; the checks add about five minutes to each Linux job, which
+  runs beside the longer macOS jobs.
 - The packages are not signed: `dnf` installs a local unsigned package, `zypper` needs
   `--allow-unsigned-rpm`, `pacman -U` of a local file does not check a signature. People check the
   SHA-256 the website shows.
