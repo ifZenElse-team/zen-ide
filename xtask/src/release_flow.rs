@@ -290,16 +290,14 @@ pub(crate) fn publish_dir(dir: &Path, dry_run: bool, stage: Option<&str>) -> Res
                 "zen-releases publish",
             )?;
             let mut downloads = Vec::new();
-            for role in ["installer", "installer-checksum", "package", "download"] {
-                if let Ok(file) = record.file(role) {
-                    downloads.push(format!(
-                        "{}/{}/{}={}",
-                        record.product,
-                        record.version,
-                        file.name,
-                        path(role)?.display()
-                    ));
-                }
+            for file in record.files.iter().filter(|file| is_download(&file.role)) {
+                downloads.push(format!(
+                    "{}/{}/{}={}",
+                    record.product,
+                    record.version,
+                    file.name,
+                    dir.join(&file.name).display()
+                ));
             }
             if !downloads.is_empty() {
                 run(
@@ -327,6 +325,10 @@ pub(crate) fn publish_dir(dir: &Path, dry_run: bool, stage: Option<&str>) -> Res
         None => println!("\n{} {} is published.", record.name, record.version),
     }
     Ok(())
+}
+
+pub(crate) fn is_download(role: &str) -> bool {
+    matches!(role, "installer" | "installer-checksum" | "package" | "download")
 }
 
 // WHY: built here, from this checkout, so that the program that reads the key is never one built elsewhere.

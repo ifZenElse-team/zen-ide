@@ -32,10 +32,7 @@ pub(crate) fn build(package: &Package<'_>, files: &Path) -> Result<Vec<u8>, Stri
     let mut link = header(tar::EntryType::Symlink, 0o777, 0);
     link.set_link_name(&executable).map_err(|error| error.to_string())?;
     append(&mut data, link, &format!("./usr/bin/{name}"), &[][..])?;
-    let desktop = format!(
-        "[Desktop Entry]\nType=Application\nName={}\nExec={executable} %F\nIcon={name}\nCategories={}\nTerminal=false\nStartupWMClass={name}\n",
-        package.display, package.categories
-    );
+    let desktop = desktop_entry(package);
     file(&mut data, &format!("./usr/share/applications/{name}.desktop"), desktop.as_bytes(), 0o644)?;
     file(&mut data, &format!("./usr/share/icons/hicolor/256x256/apps/{name}.png"), package.icon, 0o644)?;
     let copyright = copyright(files)?;
@@ -65,6 +62,14 @@ pub(crate) fn build(package: &Package<'_>, files: &Path) -> Result<Vec<u8>, Stri
     member(&mut deb, "control.tar.gz", &meta);
     member(&mut deb, "data.tar.gz", &data);
     Ok(deb)
+}
+
+pub(crate) fn desktop_entry(package: &Package<'_>) -> String {
+    let name = package.name;
+    format!(
+        "[Desktop Entry]\nType=Application\nName={}\nExec=/opt/{name}/bin/{} %F\nIcon={name}\nCategories={}\nTerminal=false\nStartupWMClass={name}\n",
+        package.display, package.binary, package.categories
+    )
 }
 
 pub(crate) fn copyright(files: &Path) -> Result<String, String> {
@@ -140,13 +145,13 @@ fn add_tree<W: Write>(
 }
 
 #[cfg(unix)]
-fn is_executable(path: &Path) -> bool {
+pub(crate) fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(path).is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
 }
 
 #[cfg(not(unix))]
-fn is_executable(_: &Path) -> bool {
+pub(crate) fn is_executable(_: &Path) -> bool {
     false
 }
 
