@@ -70,7 +70,8 @@ calls too. They read no secret and name no environment.
 | `plan` | Linux | none | `cargo xtask release-ci matrix`: what the release is (every IDE; Zen Toolbox and the catalog's plug-ins when their version is not published), written as the jobs below, and its version, fixed for the whole run; refuses, building nothing, notes that are not gathered, an IDE changelog without the version's section, a version that is not the calendar's next, a commit that is not on `origin/main`, a run that is not of the protected branch `release`, and an environment `release` that does not exist, has no required reviewers or does not allow the branch `release` (read with the job's token, `actions: read`) |
 | `gate` | macOS | none | `cargo xtask release-ci gate`: the source check and the full quality gate (`cargo xtask ci`), once; its pass is `release-gate.json` with the commit, the tree and the compiler |
 | `macos` (3 jobs) | macOS, Apple silicon | none | `cargo xtask release-ci part <ide> macos`: the application bundles, two IDEs in a job (the second reuses what the first compiled) |
-| `cross` (12 jobs, 14 with Zen Toolbox) | Linux | none | `cargo xtask release-ci part <ide|toolbox> <linux|windows>`: one product for one platform, cross-built as on the Mac (ADR-0150) |
+| `cross` (6 jobs, 7 with Zen Toolbox) | Linux | none | `cargo xtask release-ci part <ide|toolbox> linux`: one product for Linux, cross-built with zig as on the Mac (ADR-0150) |
+| `windows` (6 jobs, 7 with Zen Toolbox) | Windows (`windows-latest`) | none | `cargo xtask release-ci part <ide|toolbox> windows`: one product built natively for `x86_64-pc-windows-msvc` with the C runtime linked statically; before the part is recorded, xtask checks that the program loads no C runtime library and carries its icon and version, starts it with a throwaway data folder and takes it only when it draws its window and exits cleanly (ADR-0306); the screenshot is the artefact `started-<product>-windows`. The part refuses to build on any other system |
 | `extras` (only when there is something) | macOS | none | Zen Toolbox for macOS (`part toolbox macos`) and the catalog's plug-ins with their driver programs for every platform (`part plugins all`) |
 | `join` | Linux | none | `cargo xtask release-ci join`: takes every part only if its files match its `build.json`, its commit, tree and compiler are those of the gate's pass, and the parts are exactly the release (every IDE once for each platform, all or none); lays them out as one release (`release-build/`, with the website and `release-plan.json`) and keeps that as the workflow artefact `release` for 7 days |
 
@@ -79,7 +80,7 @@ the gate, which it records as `deferred` in `build.json`; nothing publishes a bu
 not `passed`, and only `join` turns `deferred` into `passed`, with the gate job's pass for the same
 tree. That is how the gate runs once for twenty builds. The jobs are split so that the release
 takes about as long as its slowest job: a clean macOS build of one IDE took 61 minutes on a hosted
-runner (2026-11-26) and a Linux or Windows one 17 to 18, and at most five macOS jobs run at a time
+runner (2026-11-26), a Linux one 17 to 18 and a native Windows one MEASURED, and at most five macOS jobs run at a time
 there, which is why the six bundles are three jobs, beside the gate and `extras`. The gate took
 about 65 minutes on a hosted Mac (2026-11-27).
 
@@ -354,8 +355,9 @@ records the gate as `skipped`, and `release-publish` refuses a build whose gate 
 trial build cannot be signed or sent. The workflow **Release build (trial)**
 (`.github/workflows/release-build.yml`, started by hand: Actions → Release build (trial) → Run
 workflow, with the product and a version) runs it on GitHub-hosted runners for macOS on Apple
-silicon, Linux and Windows (the last two on a Linux runner, cross-built as on the Mac), with no
-secret, and keeps the folders as workflow artefacts for three days.
+silicon, Linux (on a Linux runner, cross-built as on the Mac) and Windows (on a Windows runner,
+natively, the program started there as in a release), with no secret, and keeps the folders as
+workflow artefacts for three days.
 
 **Publish** (only on a maintainer's machine):
 
@@ -487,8 +489,9 @@ cargo xtask release-build toolbox 0.3.15 --platform windows
 cargo xtask release-publish --from <out>                    # on a maintainer's machine, as for macOS
 ```
 
-The release workflow builds every platform with every release (above); these commands are for a
-maintainer's machine.
+The release workflow builds every platform with every release (above), Windows natively on a
+Windows runner ([ADR-0306](adr/0306-the-releases-windows-programs-are-built-natively-on-windows.md));
+these commands are for a maintainer's machine, where Windows is cross-built, the fallback.
 
 - **Linux x86_64:** `cargo zigbuild --target x86_64-unknown-linux-gnu.2.35`: glibc 2.35, so the
   binaries run on Ubuntu 22.04 and later; X11, xkbcommon and Wayland are loaded from the desktop.
@@ -497,10 +500,16 @@ maintainer's machine.
   `<package>_<version>_amd64.deb` (`zen-toolbox`, `gogarden`...), built in xtask without dpkg: the
   files in `/opt/<package>`, the command in `/usr/bin`, a desktop entry and a 256 px icon, all
   owned by root.
-- **Windows x86_64:** `cargo build --target x86_64-pc-windows-gnu` with MinGW-w64's linker: the
-  release as Zen Toolbox installs it (`bin/<product>.exe`, the plug-ins in `Resources/plugins`),
-  published as the `windows-x86_64` platform, and `<Name>-<version>-windows-x86_64.zip` for the
-  website's Windows tab.
+- **Windows x86_64:** on Windows (the release's runner), `cargo build --target
+  x86_64-pc-windows-msvc` with `-C target-feature=+crt-static` and the Microsoft C++ Build Tools;
+  on any other machine, `cargo build --target x86_64-pc-windows-gnu` with MinGW-w64's linker (the
+  fallback, ADR-0150). xtask chooses by the machine it runs on. Either way: the release as Zen
+  Toolbox installs it (`bin/<product>.exe` with its icon and version, the plug-ins in
+  `Resources/plugins`), published as the `windows-x86_64` platform, and
+  `<Name>-<version>-windows-x86_64.zip` for the website's Windows tab, both archives written by
+  xtask. A build on Windows also checks and starts the program before it records the build
+  (ADR-0306, decision 3). The plug-ins' driver programs for Windows are cross-built with MinGW-w64
+  in every case (job `extras`).
 - **Zen Toolbox on Windows has two names for now.** Its update archive holds the program twice, as
   `bin/zen-toolbox.exe` and `bin/toolbox.exe` (about 10 MB more, compressed), while the `.zip` keeps
   only `bin\toolbox.exe`, the name the website tells people to run. Copies of Zen Toolbox 0.3.18
@@ -514,13 +523,14 @@ maintainer's machine.
   IDE once, and a Linux or Windows build of a version not yet published for macOS is refused unless
   its macOS build is published with it. The `.deb` and `.zip` are uploaded for download.
 - The tools are listed in [development.md](development.md) (the runner's machine). A clean Linux
-  build of an IDE takes about 6 minutes on the release runner, a Windows one about 7.
+  build of an IDE takes about 6 minutes on the release runner, a Windows one about 7 (cross-built).
 - **Fallback:** `cargo xtask release-linux <product> <version>` and `release-windows` still build in
   Docker (`deploy/linux/Dockerfile`, `deploy/windows/Dockerfile`; emulated on Apple Silicon, so slow)
   and publish at once, for a Mac without the native tools.
 
-The packages are built and checked on macOS and in a clean Ubuntu container (the checklist below),
-not yet run on a real Ubuntu desktop or on Windows, and not signed.
+The Linux packages are built and checked on macOS and in a clean Ubuntu container (the checklist
+below), not yet run on a real Ubuntu desktop; the Windows programs of a release are started on the
+Windows runner that built them (ADR-0306), not yet on a desktop Windows. None is signed.
 
 ## Zen Toolbox's Windows installer (a preview)
 

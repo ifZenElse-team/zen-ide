@@ -13,10 +13,14 @@ on:
       - apps/zen-toolbox/**
       - crates/platform/toolbox/**
       - crates/platform/update/**
+      - crates/platform/windows-resource/**
+      - xtask/src/archive.rs
       - xtask/src/msi.rs
       - xtask/src/icon.rs
       - xtask/src/native.rs
+      - xtask/src/pe.rs
       - xtask/src/windows.rs
+      - xtask/src/windows_start.rs
       - Cargo.lock
   workflow_dispatch:
     inputs:

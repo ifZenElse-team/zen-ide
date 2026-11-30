@@ -114,7 +114,12 @@ The Node.js debugger tests are ignored too, because they need Node.js:
 Linux and Windows release builds ([ADR-0150](adr/0150-linux-and-windows-builds-on-the-mac-runner.md))
 are made on a Mac with `brew install zig mingw-w64`, `cargo install --locked cargo-zigbuild` and
 `rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-gnu`:
-`cargo xtask release-build ides <version> --platform linux` (or `windows`, `all`).
+`cargo xtask release-build ides <version> --platform linux` (or `windows`, `all`). On a Mac the
+Windows programs are cross-built with MinGW-w64, the fallback; the release builds them natively on a
+Windows runner for `x86_64-pc-windows-msvc` and starts each there
+([ADR-0306](adr/0306-the-releases-windows-programs-are-built-natively-on-windows.md)), and the same
+command on Windows, with the Microsoft C++ Build Tools, does the same
+([building.md](building.md#windows)).
 Every cargo invocation uses `--locked`: commit `Cargo.lock` together with dependency changes.
 
 Tests pass on a busy machine too: a test checks what it means without the clock
