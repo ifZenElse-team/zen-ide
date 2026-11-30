@@ -7,7 +7,9 @@ name: Release dry run
 # changelog/unreleased/ and a missing changelog section, and says so in the plan. It names no
 # environment, reads no secret and its token can only read; it writes nothing but workflow
 # artefacts: the parts for a day, the build records for a week. Its builds record the gate as
-# `skipped`, which nothing publishes. A failure makes the run red: Actions, Release dry run.
+# `skipped`, which nothing publishes. A failure makes the run red: Actions, Release dry run. Started
+# by hand on another branch, it builds that branch's commit the same way, and its parts say that a
+# release of it would be refused.
 
 on:
   schedule:

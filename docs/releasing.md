@@ -125,14 +125,17 @@ A dry run is not a release, and differs from one only here:
   checkout; exactly the release) and leaves them `skipped`. Nothing publishes a build whose gate is
   not `passed`, and `release-ci stage`, `verify`, `notes`, `live`, `build` and `gate` refuse
   `--dry-run`.
+- **The source.** A dry run builds a commit that is not on `origin/main` too (a branch, by hand:
+  `gh workflow run release-dry-run.yml --ref <branch>`); its parts say that a release of it would be
+  refused, as the plan does, and build it anyway. Uncommitted changes still stop it.
 - **Nothing outside the run.** It names no environment, reads no secret, and its token can only
   read; it signs nothing and sends nothing. It keeps the parts as workflow artefacts for one day
   (the join needs them) and the build records (`dry-run-records`: `release-plan.json` and every
   `build.json`) for seven; the joined release itself is not kept, since nothing may use it.
 
 It costs about what the builds of a release cost (three macOS jobs, an `extras` job when Zen
-Toolbox or a plug-in has a new version, the gate without tests on macOS, and twelve or fourteen
-Linux jobs), on hosted minutes that are free for a public repository. It starts two hours after
+Toolbox or a plug-in has a new version, the gate without tests on macOS, six or seven Linux jobs and
+six or seven Windows jobs), on hosted minutes that are free for a public repository. It starts two hours after
 **Tests**, so the two do not compete for the five macOS runners that run at once.
 
 **A failure** makes the run red: Actions → **Release dry run** → the run → the failed job's log.
