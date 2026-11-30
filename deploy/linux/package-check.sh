@@ -31,9 +31,8 @@ case "$family" in
     apt-get install -y -qq findutils tar gzip xvfb libgl1 libegl1 libgl1-mesa-dri libx11-6 libxkbcommon0 \
       libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 >/dev/null ;;
   dnf)
-    . /etc/os-release
     server=xorg-x11-server-Xvfb
-    case " $ID ${ID_LIKE:-} " in
+    case "$(. /etc/os-release && echo " $ID ${ID_LIKE:-} ")" in
       *" rhel "*)
         # RHEL 10 and its rebuilds ship no Xvfb: the window is drawn on Xwayland under a headless
         # weston (EPEL), started by xwayland-run.
