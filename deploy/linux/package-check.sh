@@ -28,6 +28,14 @@ tools() {
   case "$family" in
     apt)
       export DEBIAN_FRONTEND=noninteractive
+      # Ubuntu's own archive is sometimes out of reach for a long time; from the second attempt on
+      # the packages come from its mirror next to the hosted runners. apt checks the same
+      # signatures whichever mirror serves the files.
+      if [ "$attempt" -gt 1 ] && grep -qs 'archive.ubuntu.com\|security.ubuntu.com' /etc/apt/sources.list; then
+        sed -i -e 's|http://archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' \
+          -e 's|http://security.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list
+        say "Ubuntu's packages now come from azure.archive.ubuntu.com"
+      fi
       apt-get update -qq &&
         apt-get install -y -qq findutils tar gzip xvfb libgl1 libegl1 libgl1-mesa-dri libx11-6 libxkbcommon0 \
           libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 >/dev/null ;;
