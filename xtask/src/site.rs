@@ -397,6 +397,28 @@ mod tests {
     }
 
     #[test]
+    fn the_linux_pane_lists_the_downloads_and_hashes_the_build_writes() {
+        let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("../deploy/releases/site");
+        let html = std::fs::read_to_string(site.join("index.html")).unwrap();
+        let sums = crate::linux_packages::sums_name("gogarden", "26.11.9");
+        assert_eq!(sums, "gogarden-26.11.9-linux-x86_64.sha256");
+        assert!(html.contains("\"-linux-x86_64.sha256\""), "the pane reads the build's list of SHA-256s");
+        for name in [
+            "gogarden_26.11.9_amd64.deb".to_owned(),
+            crate::linux_packages::rpm_name("gogarden", "26.11.9"),
+            crate::linux_packages::pacman_name("gogarden", "26.11.9"),
+            "gogarden-26.11.9-linux-x86_64.tar.gz".to_owned(),
+        ] {
+            let suffix = [".deb", ".rpm", ".pkg.tar.zst", ".tar.gz"].into_iter().find(|suffix| name.ends_with(suffix));
+            let suffix = suffix.unwrap_or_else(|| panic!("{name}"));
+            assert!(html.contains(&format!("[\"{suffix}\", \"{suffix}\"]")), "a label for {name}");
+        }
+        for command in ["sudo apt install ./", "sudo dnf install ./", "sudo pacman -U ./", "--allow-unsigned-rpm"] {
+            assert!(html.contains(command), "{command}");
+        }
+    }
+
+    #[test]
     fn every_pane_may_show_a_preview_download_from_the_data_file_and_none_is_typed_in() {
         let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("../deploy/releases/site");
         let html = std::fs::read_to_string(site.join("index.html")).unwrap();

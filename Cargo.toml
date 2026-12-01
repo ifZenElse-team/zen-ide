@@ -129,6 +129,8 @@ rustix = { version = "1.1", features = ["process"] }
 # Plain HTTP only: no TLS stack until the HTTPS question of ADR-0020 is decided.
 # The Language Server Protocol's types (MIT), for zen-lsp.
 lsp-types = "0.97"
+# The Arch Linux package is a zstd-compressed tar (ADR-0307): a pure-Rust encoder (xtask only; MIT).
+ruzstd = "0.9"
 # Markdown to HTML for the website's documentation (xtask only; MIT).
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 # TeX math in the Markdown preview (ADR-0225): parsing and layout with STIX Two Math (OFL), pure Rust.
@@ -227,3 +229,6 @@ overflow-checks = false
 opt-level = 3
 debug-assertions = false
 overflow-checks = false
+# xtask compresses the Arch Linux packages with ruzstd (ADR-0307); unoptimised, that takes minutes.
+[profile.dev.package.ruzstd]
+opt-level = 3

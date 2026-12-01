@@ -149,30 +149,26 @@ pub(crate) fn build(
         Command::new("tar").env("COPYFILE_DISABLE", "1").arg("-czf").arg(&archive).arg("-C").arg(&folder).arg("."),
         "tar",
     )?;
+    let mut linux = Vec::new();
     let download = match platform {
         Platform::Linux => {
             let package = package_name(product);
             let icon = crate::icon::product_png(product.id, 256)?;
-            let summary = if product.id == "toolbox" {
-                "Installs, updates and launches the Zen IDEs".to_owned()
-            } else {
-                format!("{}, a Zen IDE", product.name)
+            let (summary, categories) = crate::linux_packages::describe(product.id, product.name);
+            let described = crate::deb::Package {
+                name: package,
+                version,
+                display: product.name,
+                binary: product.binary,
+                summary: &summary,
+                depends: "libc6 (>= 2.35), libx11-6, libxkbcommon0",
+                categories,
+                icon: &icon,
             };
-            let deb = crate::deb::build(
-                &crate::deb::Package {
-                    name: package,
-                    version,
-                    display: product.name,
-                    binary: product.binary,
-                    summary: &summary,
-                    depends: "libc6 (>= 2.35), libx11-6, libxkbcommon0",
-                    categories: if product.id == "toolbox" { "Development;" } else { "Development;IDE;" },
-                    icon: &icon,
-                },
-                &folder,
-            )?;
+            let deb = crate::deb::build(&described, &folder)?;
             let path = out.join(format!("{package}_{version}_amd64.deb"));
             std::fs::write(&path, deb).map_err(|error| error.to_string())?;
+            linux = crate::linux_packages::build(&described, product.id, &folder, out, &archive, &path)?;
             (path, "package")
         }
         _ => {
@@ -190,7 +186,7 @@ pub(crate) fn build(
     let mut record = crate::release_flow::BuildRecord::new(kind, product.id, product.name, version, notes);
     record.platform = platform.id();
     record.gate = gate.recorded().to_owned();
-    crate::release_flow::finish(out, record, &[(archive, "update"), download])
+    crate::release_flow::finish(out, record, &[vec![(archive, "update"), download], linux].concat())
 }
 
 pub(crate) fn program_names(product: &Product, platform: Platform) -> (String, Vec<String>) {

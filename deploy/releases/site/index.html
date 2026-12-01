@@ -193,7 +193,7 @@
               <li>It checks the signature of the release list and the hash of the archive, installs Zen Toolbox for your user without sudo, adds it to the applications menu and starts it in the tray.</li>
               <li>In Zen Toolbox, choose an IDE under Available and click Install.</li>
             </ol>
-            <p class="first-launch" data-block="first-launch">Linux asks nothing on the first launch. A Debian package installs for every user: <code>sudo apt install ./&lt;file&gt;.deb</code>, and a newer one the same way.</p>
+            <p class="first-launch" data-block="first-launch">Linux asks nothing on the first launch. A package installs for every user, and a newer one the same way: <code>sudo apt install ./&lt;file&gt;.deb</code>, <code>sudo dnf install ./&lt;file&gt;.rpm</code> (openSUSE: <code>sudo zypper install --allow-unsigned-rpm ./&lt;file&gt;.rpm</code>) or <code>sudo pacman -U ./&lt;file&gt;.pkg.tar.zst</code>. On another distribution, unpack the <code>.tar.gz</code> into a folder of your own and run <code>bin/&lt;program&gt;</code> in it.</p>
             <p class="meta" data-block="toolbox-files" id="meta-linux"></p>
             <p class="meta preview" data-block="preview" id="preview-linux" hidden></p>
             <div class="alt" data-block="direct">
@@ -360,6 +360,51 @@
     link.removeAttribute("aria-disabled");
     if (text) link.querySelector("span").textContent = text;
   }
+  var LINUX_LABELS = [[".deb", ".deb"], [".rpm", ".rpm"], [".pkg.tar.zst", ".pkg.tar.zst"], [".tar.gz", ".tar.gz"]];
+  function linuxFiles(id, pkg, version, done) {
+    var base = ARTIFACTS + id + "/" + encodeURIComponent(version) + "/";
+    var fallback = [pkg + "_" + version + "_amd64.deb", id + "-" + version + "-linux-x86_64.tar.gz"].map(function (file) {
+      return { file: file, href: base + file, sha256: "" };
+    });
+    fetch(base + id + "-" + version + "-linux-x86_64.sha256", { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (text) {
+        var listed = [];
+        text.split("\n").forEach(function (line) {
+          var m = /^([0-9a-f]{64})  ([A-Za-z0-9._+-]+)$/.exec(line);
+          if (m) listed.push({ file: m[2], href: base + m[2], sha256: m[1] });
+        });
+        done(listed.length ? listed : fallback);
+      })
+      .catch(function () { done(fallback); });
+  }
+  function linuxLabel(file) {
+    var found = LINUX_LABELS.filter(function (pair) { return file.slice(-pair[0].length) === pair[0]; })[0];
+    return found ? found[1] : file;
+  }
+  function sumsBlock(listed) {
+    var hashed = listed.filter(function (f) { return f.sha256; });
+    if (!hashed.length) return null;
+    var details = document.createElement("details");
+    details.className = "sums";
+    var summary = document.createElement("summary");
+    summary.textContent = "SHA-256";
+    details.appendChild(summary);
+    var list = document.createElement("ul");
+    hashed.forEach(function (f) {
+      var item = document.createElement("li");
+      var name = document.createElement("code");
+      name.textContent = f.file;
+      item.appendChild(name);
+      item.appendChild(document.createTextNode(" "));
+      var hash = document.createElement("code");
+      hash.textContent = f.sha256;
+      item.appendChild(hash);
+      list.appendChild(item);
+    });
+    details.appendChild(list);
+    return details;
+  }
   function artifact(manifest, product, platform, fileOf) {
     var found = newest(manifest, product, platform);
     if (!found) return null;
@@ -405,6 +450,22 @@
         link.setAttribute("download", found.file);
         link.textContent = found.file;
         meta.appendChild(link);
+        if (platform !== "linux-x86_64") return;
+        linuxFiles("toolbox", "zen-toolbox", found.version, function (listed) {
+          meta.textContent = "";
+          meta.appendChild(document.createTextNode("Zen Toolbox " + found.version + ". Download a package or the archive:"));
+          listed.forEach(function (f, i) {
+            meta.appendChild(document.createTextNode(i ? ", " : " "));
+            var a = document.createElement("a");
+            a.href = f.href;
+            a.setAttribute("download", f.file);
+            a.textContent = f.file;
+            meta.appendChild(a);
+          });
+          meta.appendChild(document.createTextNode("."));
+          var sums = sumsBlock(listed);
+          if (sums) meta.appendChild(sums);
+        });
       });
 
       var files = {
@@ -445,16 +506,27 @@
           item.appendChild(name);
           var links = document.createElement("span");
           links.className = "files";
-          files[platform](p, found.version, artifactFor.url).forEach(function (f) {
-            var link = document.createElement("a");
-            link.href = f.href;
-            link.setAttribute("download", f.file);
-            link.textContent = f.label;
-            link.title = f.file;
-            links.appendChild(link);
-          });
+          var fill = function (entries) {
+            links.textContent = "";
+            entries.forEach(function (f) {
+              var link = document.createElement("a");
+              link.href = f.href;
+              link.setAttribute("download", f.file);
+              link.textContent = f.label;
+              link.title = f.file;
+              links.appendChild(link);
+            });
+          };
+          fill(files[platform](p, found.version, artifactFor.url));
           item.appendChild(links);
           list.appendChild(item);
+          if (platform === "linux-x86_64") {
+            linuxFiles(p.id, p.id, found.version, function (listed) {
+              fill(listed.map(function (f) { return { label: linuxLabel(f.file), href: f.href, file: f.file }; }));
+              var sums = sumsBlock(listed);
+              if (sums) { item.classList.add("sums-row"); item.appendChild(sums); }
+            });
+          }
         });
         if (!list.children.length) {
           var none = document.createElement("li");
