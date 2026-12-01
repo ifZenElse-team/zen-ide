@@ -1,6 +1,6 @@
 # ADR-0306: The release's Windows programs are built natively on Windows
 
-- **Status:** Proposed
+- **Status:** Accepted (the owner, 2026-12-01)
 - **Date:** 2026-11-30
 - **Supersedes:** decision 2 of [ADR-0150](0150-linux-and-windows-builds-on-the-mac-runner.md)
   (Windows x86_64 is built with `x86_64-pc-windows-gnu` and MinGW-w64) for the release and its
