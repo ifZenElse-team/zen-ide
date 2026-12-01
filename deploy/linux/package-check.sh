@@ -24,34 +24,45 @@ mkdir -p "$WORK"
 cp "/check/$FILE" "$WORK/$FILE"
 
 say "Tools for a virtual display ($family)"
-case "$family" in
-  apt)
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq
-    apt-get install -y -qq findutils tar gzip xvfb libgl1 libegl1 libgl1-mesa-dri libx11-6 libxkbcommon0 \
-      libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 >/dev/null ;;
-  dnf)
-    server=xorg-x11-server-Xvfb
-    case "$(. /etc/os-release && echo " $ID ${ID_LIKE:-} ")" in
-      *" rhel "*)
-        # RHEL 10 and its rebuilds ship no Xvfb: the window is drawn on Xwayland under a headless
-        # weston from EPEL.
-        dnf install -y -q epel-release >/dev/null
-        dnf config-manager --set-enabled crb >/dev/null 2>&1 || true
-        server="weston xorg-x11-server-Xwayland" ;;
-    esac
-    dnf install -y -q findutils tar gzip $server mesa-dri-drivers mesa-libEGL mesa-libGL \
-      libX11 libxkbcommon libxkbcommon-x11 libXcursor libXi libXrandr >/dev/null ;;
-  zypper)
-    zypper --non-interactive --quiet install findutils tar gzip xorg-x11-server-Xvfb Mesa-dri Mesa-libEGL1 \
-      Mesa-libGL1 libX11-6 libxkbcommon0 libxkbcommon-x11-0 libXcursor1 libXi6 libXrandr2 >/dev/null ;;
-  pacman)
-    # The container image skips /usr/share/doc and other folders when it installs (NoExtract), which
-    # an installed Arch Linux does not; the check installs as a system would.
-    sed -i '/^NoExtract/d' /etc/pacman.conf
-    pacman -Syu --noconfirm --needed --quiet findutils tar gzip xorg-server-xvfb mesa libx11 libxkbcommon \
-      libxkbcommon-x11 libxcursor libxi libxrandr >/dev/null ;;
-esac
+tools() {
+  case "$family" in
+    apt)
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq &&
+        apt-get install -y -qq findutils tar gzip xvfb libgl1 libegl1 libgl1-mesa-dri libx11-6 libxkbcommon0 \
+          libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 >/dev/null ;;
+    dnf)
+      server=xorg-x11-server-Xvfb
+      case "$(. /etc/os-release && echo " $ID ${ID_LIKE:-} ")" in
+        *" rhel "*)
+          # RHEL 10 and its rebuilds ship no Xvfb: the window is drawn on Xwayland under a headless
+          # weston from EPEL.
+          dnf install -y -q epel-release >/dev/null || return 1
+          dnf config-manager --set-enabled crb >/dev/null 2>&1 || true
+          server="weston xorg-x11-server-Xwayland" ;;
+      esac
+      dnf install -y -q findutils tar gzip $server mesa-dri-drivers mesa-libEGL mesa-libGL \
+        libX11 libxkbcommon libxkbcommon-x11 libXcursor libXi libXrandr >/dev/null ;;
+    zypper)
+      zypper --non-interactive --quiet install findutils tar gzip xorg-x11-server-Xvfb Mesa-dri Mesa-libEGL1 \
+        Mesa-libGL1 libX11-6 libxkbcommon0 libxkbcommon-x11-0 libXcursor1 libXi6 libXrandr2 >/dev/null ;;
+    pacman)
+      # The container image skips /usr/share/doc and other folders when it installs (NoExtract), which
+      # an installed Arch Linux does not; the check installs as a system would.
+      sed -i '/^NoExtract/d' /etc/pacman.conf &&
+        pacman -Syu --noconfirm --needed --quiet findutils tar gzip xorg-server-xvfb mesa libx11 libxkbcommon \
+          libxkbcommon-x11 libxcursor libxi libxrandr >/dev/null ;;
+  esac
+}
+# The distribution's mirrors are the only network this check needs, and one of them not answering
+# for a minute must not fail a release: the tools are asked for up to four times.
+attempt=1
+until tools; do
+  [ "$attempt" -lt 4 ] || fail "the tools for a virtual display could not be installed in $attempt attempts"
+  say "The distribution's mirror did not answer (attempt $attempt); again in $((attempt * 30)) s"
+  sleep $((attempt * 30))
+  attempt=$((attempt + 1))
+done
 
 leftovers() {
   find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /check -o -path /script -o -path /out \
