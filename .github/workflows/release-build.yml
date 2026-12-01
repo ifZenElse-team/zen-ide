@@ -161,8 +161,8 @@ jobs:
           cd "$RUNNER_TEMP/out"
           find . -type f -exec ls -l {} +
           cat ./*/build.json
-          for archive in ./*/*.zip; do unzip -l "$archive" | head -40 || true; done
-          for archive in ./*/*.tar.gz; do tar -tvzf "$archive" | head -40; done
+          for archive in ./*/*.zip; do unzip -l "$archive" | sed -n '1,40p'; done
+          for archive in ./*/*.tar.gz; do tar -tvzf "$archive" | sed -n '1,40p'; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.product }}-${{ inputs.version }}-windows-x86_64-trial
