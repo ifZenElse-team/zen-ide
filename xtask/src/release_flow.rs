@@ -55,7 +55,7 @@ impl BuildRecord {
             rustc: output(&rustc, &["-V"]).unwrap_or_default(),
             platform: if kind == "plugin" { "wasm32".to_owned() } else { format!("macos-{}", std::env::consts::ARCH) },
             gate: "passed".to_owned(),
-            host: output("hostname", &["-s"]).unwrap_or_default(),
+            host: output("hostname", &["-s"]).or_else(|| output("hostname", &[])).unwrap_or_default(),
             publish_args: Vec::new(),
             files: Vec::new(),
         }
@@ -72,18 +72,20 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 }
 
 pub(crate) fn sha256(path: &Path) -> Result<String, String> {
-    let output = match Command::new("shasum").args(["-a", "256"]).arg(path).output() {
-        Ok(output) => output,
-        Err(_) => Command::new("sha256sum")
-            .arg(path)
-            .output()
-            .map_err(|error| format!("cannot run shasum or sha256sum: {error}"))?,
-    };
-    let digest = String::from_utf8_lossy(&output.stdout).split_whitespace().next().unwrap_or_default().to_owned();
-    if !output.status.success() || digest.len() != 64 {
-        return Err(format!("cannot compute the SHA-256 of {}", path.display()));
+    use std::io::Read;
+
+    use sha2::Digest;
+    let failed = |error: std::io::Error| format!("{}: {error}", path.display());
+    let mut file = std::fs::File::open(path).map_err(failed)?;
+    let mut digest = sha2::Sha256::new();
+    let mut buffer = vec![0u8; 1 << 20];
+    loop {
+        let read = file.read(&mut buffer).map_err(failed)?;
+        if read == 0 {
+            return Ok(hex::encode(digest.finalize()));
+        }
+        digest.update(&buffer[..read]);
     }
-    Ok(digest)
 }
 
 pub(crate) fn default_out(name: &str, version: &str) -> Result<PathBuf, String> {

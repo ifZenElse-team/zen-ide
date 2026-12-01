@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 
 use crate::release::run;
 
-pub(crate) const TARGET: &str = "x86_64-pc-windows-msvc";
+pub(crate) const TARGET: &str = crate::native::WINDOWS_MSVC;
 
 pub(crate) const PRODUCT: &str = "Zen Toolbox";
 
@@ -126,12 +126,8 @@ fn build(version: &str, out: &Path, package_only: bool) -> Result<(), String> {
 fn compile(version: &str, icon: &Path, layout: &Path) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
     let target_dir = crate::bench::target_dir(&cargo)?;
-    let variable = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS";
-    let flags = match std::env::var(variable) {
-        Ok(given) if given.contains("crt-static") => given,
-        Ok(given) if !given.trim().is_empty() => format!("{given} -C target-feature=+crt-static"),
-        _ => "-C target-feature=+crt-static".to_owned(),
-    };
+    let variable = crate::native::STATIC_CRT_VARIABLE;
+    let flags = crate::native::static_crt_flags(std::env::var(variable).ok().as_deref());
     println!("==> Building Zen Toolbox {version} for {TARGET}");
     let started = std::time::Instant::now();
     run(

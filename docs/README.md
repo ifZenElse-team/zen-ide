@@ -343,6 +343,7 @@ ADR-0179 as it stood then; the gate refuses two records under one number.
 | [0303](adr/0303-the-website-has-its-own-publishing-path.md) | The website has its own publishing path, with one approval | Accepted (the owner, 2026-11-29) |
 | [0304](adr/0304-a-native-windows-build-and-installer-of-zen-toolbox.md) | A native Windows build of Zen Toolbox, and a per-user installer as a preview | Accepted (the owner, 2026-11-29) |
 | [0305](adr/0305-the-login-shell-is-read-in-a-session-of-its-own.md) | The login shell is read in a session of its own | Accepted (the owner, 2026-11-29) |
+| [0306](adr/0306-the-releases-windows-programs-are-built-natively-on-windows.md) | The release's Windows programs are built natively on Windows | Accepted (the owner, 2026-12-01) |
 | [0307](adr/0307-rpm-and-arch-linux-packages.md) | RPM and Arch Linux packages next to the Debian package, made in xtask | Accepted (the owner, 2026-12-01) |
 
 ## Open questions

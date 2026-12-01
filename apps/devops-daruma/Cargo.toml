@@ -29,5 +29,8 @@ tempfile.workspace = true
 zen-automation.workspace = true
 zen-testkit.workspace = true
 
+[build-dependencies]
+zen-windows-resource.workspace = true
+
 [lints]
 workspace = true

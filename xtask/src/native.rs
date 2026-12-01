@@ -32,8 +32,39 @@ impl Platform {
         match self {
             Self::Macos => None,
             Self::Linux => Some("x86_64-unknown-linux-gnu"),
-            Self::Windows => Some("x86_64-pc-windows-gnu"),
+            Self::Windows => Some(windows_target(builds_windows_natively())),
         }
+    }
+}
+
+pub(crate) const WINDOWS_MSVC: &str = "x86_64-pc-windows-msvc";
+
+pub(crate) const WINDOWS_GNU: &str = "x86_64-pc-windows-gnu";
+
+pub(crate) fn builds_windows_natively() -> bool {
+    cfg!(windows)
+}
+
+pub(crate) fn windows_target(native: bool) -> &'static str {
+    if native { WINDOWS_MSVC } else { WINDOWS_GNU }
+}
+
+pub(crate) const STATIC_CRT_VARIABLE: &str = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS";
+
+pub(crate) fn static_crt_flags(given: Option<&str>) -> String {
+    match given {
+        Some(given) if given.contains("crt-static") => given.to_owned(),
+        Some(given) if !given.trim().is_empty() => format!("{given} -C target-feature=+crt-static"),
+        _ => "-C target-feature=+crt-static".to_owned(),
+    }
+}
+
+pub(crate) fn windows_build_environment(build: &mut Command) {
+    if builds_windows_natively() {
+        let given = std::env::var(STATIC_CRT_VARIABLE).ok();
+        build.env(STATIC_CRT_VARIABLE, static_crt_flags(given.as_deref()));
+    } else {
+        build.env("CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER", windows_linker());
     }
 }
 
@@ -67,7 +98,7 @@ pub(crate) fn tools_problem(platform: Platform) -> Option<String> {
              docs/development.md)"
                 .to_owned(),
         ),
-        Platform::Windows if !has(&windows_linker(), "--version") => Some(
+        Platform::Windows if !builds_windows_natively() && !has(&windows_linker(), "--version") => Some(
             "the Windows build needs MinGW-w64's x86_64-w64-mingw32-gcc (brew install mingw-w64; docs/development.md)"
                 .to_owned(),
         ),
@@ -110,20 +141,21 @@ pub(crate) fn build(
     gate.pass()?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
     let target_dir = crate::bench::target_dir(&cargo)?;
-    println!("==> Building {} {version} for {} (natively)", product.name, platform.id());
+    let target = platform.target().unwrap_or_default();
+    println!("==> Building {} {version} for {} ({target})", product.name, platform.id());
+    let started = std::time::Instant::now();
     let mut build = Command::new(&cargo);
     build.args(cargo_build(platform, product.package)).env("ZEN_BUILD_VERSION", version);
     if platform == Platform::Windows {
-        build.env("CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER", windows_linker());
-        if product.id == "toolbox" {
-            let icon = target_dir.join("zen-toolbox.ico");
-            std::fs::create_dir_all(&target_dir).map_err(|error| error.to_string())?;
-            std::fs::write(&icon, crate::icon::product_ico(product.id)?).map_err(|error| error.to_string())?;
-            build.env("ZEN_WINDOWS_ICON", &icon);
-        }
+        windows_build_environment(&mut build);
+        let icon = target_dir.join(format!("{}.ico", product.binary));
+        std::fs::create_dir_all(&target_dir).map_err(|error| error.to_string())?;
+        std::fs::write(&icon, crate::icon::product_ico(product.id)?).map_err(|error| error.to_string())?;
+        build.env("ZEN_WINDOWS_ICON", &icon);
     }
-    run(&mut build, "cargo build (cross)")?;
-    let built = target_dir.join(platform.target().unwrap_or_default()).join("release");
+    run(&mut build, &format!("cargo build ({target})"))?;
+    println!("==> {} built for {target} in {} s", product.binary, started.elapsed().as_secs());
+    let built = target_dir.join(target).join("release");
 
     crate::release_flow::clean_out(out)?;
     let dist = target_dir.join("dist").join(format!("{}-{version}-{}", product.id, platform.word()));
@@ -144,11 +176,19 @@ pub(crate) fn build(
         &crate::notices::product_shipped(product.id, platform.target())?,
         true,
     )?;
+    if platform == Platform::Windows && builds_windows_natively() {
+        let (program, _) = program_names(product, platform);
+        crate::windows_start::accept(product, version, &folder.join("bin").join(program))?;
+    }
     let archive = out.join(format!("{}-{version}-{}.tar.gz", product.id, platform.id()));
-    run(
-        Command::new("tar").env("COPYFILE_DISABLE", "1").arg("-czf").arg(&archive).arg("-C").arg(&folder).arg("."),
-        "tar",
-    )?;
+    if platform == Platform::Windows {
+        crate::archive::tar_gz(&folder, &archive)?;
+    } else {
+        run(
+            Command::new("tar").env("COPYFILE_DISABLE", "1").arg("-czf").arg(&archive).arg("-C").arg(&folder).arg("."),
+            "tar",
+        )?;
+    }
     let mut linux = Vec::new();
     let download = match platform {
         Platform::Linux => {
@@ -176,9 +216,8 @@ pub(crate) fn build(
                 std::fs::remove_file(extra).map_err(|error| format!("{}: {error}", extra.display()))?;
             }
             let name = format!("{}-{version}-{}.zip", product.name.replace(' ', "-"), platform.id());
-            run(Command::new("zip").args(["-qr", "-X"]).arg(&name).arg(product.name).current_dir(&dist), "zip")?;
             let path = out.join(&name);
-            std::fs::rename(dist.join(&name), &path).map_err(|error| error.to_string())?;
+            crate::archive::zip(&dist, product.name, &path)?;
             (path, "download")
         }
     };
@@ -313,11 +352,32 @@ mod tests {
         );
         assert_eq!(
             cargo_build(Platform::Windows, "zen-toolbox-app").join(" "),
-            "build --target x86_64-pc-windows-gnu --release --locked --package zen-toolbox-app"
+            format!(
+                "build --target {} --release --locked --package zen-toolbox-app",
+                windows_target(builds_windows_natively())
+            )
         );
         let parent = Path::new("/out");
         assert_eq!(folder(parent, "webwave", "26.10.1", Platform::Macos), Path::new("/out/webwave-26.10.1"));
         assert_eq!(folder(parent, "webwave", "26.10.1", Platform::Linux), Path::new("/out/webwave-26.10.1-linux"));
+    }
+
+    #[test]
+    fn windows_programs_are_built_natively_with_msvc_on_windows_and_cross_built_with_mingw_elsewhere() {
+        assert_eq!(windows_target(true), "x86_64-pc-windows-msvc");
+        assert_eq!(windows_target(false), "x86_64-pc-windows-gnu");
+        assert_eq!(builds_windows_natively(), cfg!(windows));
+        assert_eq!(Platform::Windows.target(), Some(windows_target(cfg!(windows))));
+        assert_eq!(Platform::Windows.id(), "windows-x86_64", "the manifest's platform is the same either way");
+        assert_eq!(static_crt_flags(None), "-C target-feature=+crt-static");
+        assert_eq!(static_crt_flags(Some(" ")), "-C target-feature=+crt-static");
+        assert_eq!(static_crt_flags(Some("-C debuginfo=0")), "-C debuginfo=0 -C target-feature=+crt-static");
+        assert_eq!(static_crt_flags(Some("-C target-feature=+crt-static")), "-C target-feature=+crt-static");
+        let mut build = Command::new("cargo");
+        windows_build_environment(&mut build);
+        let set: Vec<String> = build.get_envs().map(|(name, _)| name.to_string_lossy().into_owned()).collect();
+        let expected = if cfg!(windows) { STATIC_CRT_VARIABLE } else { "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER" };
+        assert_eq!(set, [expected]);
     }
 
     #[test]

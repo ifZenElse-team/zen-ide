@@ -12,8 +12,12 @@ name: Release parts
 #   what a release would refuse.
 # - gate: the full quality gate, once, on macOS. In a dry run, the gate without its tests: the
 #   workflow `Tests` runs every test each night already.
-# - macos, cross, extras: the builds, each recording the gate as `deferred`, or `skipped` in a dry
-#   run.
+# - macos, cross, windows, extras: the builds, each recording the gate as `deferred`, or `skipped` in
+#   a dry run. `cross` builds the Linux parts on Linux (zig, ADR-0150); `windows` builds every
+#   Windows part natively on a Windows runner for x86_64-pc-windows-msvc with the C runtime linked
+#   statically, and `release-ci part` starts each program there and takes the part only when it
+#   draws its window, exits cleanly and loads no C runtime library (ADR-0306). The plug-ins' driver
+#   programs for Windows stay cross-built with MinGW-w64 in `extras`.
 # - join: checks every part against its build.json and the gate's pass (in a dry run, against the
 #   commit and the compiler of its own checkout), and lays them out as one release, kept as the
 #   workflow artefact `release`. A dry run keeps only the build records, and nothing publishes its
@@ -178,13 +182,6 @@ jobs:
           printf '#!/bin/sh\nexec "%s" -m ziglang "$@"\n' "$RUNNER_TEMP/zig/bin/python" > "$RUNNER_TEMP/bin/zig"
           chmod +x "$RUNNER_TEMP/bin/zig"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: MinGW-w64 (the linker of the Windows build, ADR-0150)
-        if: matrix.job.platform == 'windows'
-        run: |
-          set -eu
-          rustup target add x86_64-pc-windows-gnu
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 mingw-w64-x86-64-dev
       - name: Versions
         run: rustc --version && cargo --version
       - name: Build
@@ -204,6 +201,54 @@ jobs:
           path: release-build/parts
           if-no-files-found: error
           retention-days: ${{ inputs.dry-run && 1 || 7 }}
+
+  windows:
+    name: ${{ matrix.job.name }}
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: true
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.matrix).windows }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add x86_64-pc-windows-msvc
+      - name: Versions and the machine
+        run: |
+          rustc -vV && cargo --version
+          powershell -NoProfile -Command 'Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version; Get-CimInstance Win32_VideoController | Format-List Name'
+      - name: Build, start and check
+        env:
+          PART: ${{ matrix.job.part }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -eu
+          start=$(date +%s)
+          cargo xtask release-ci part "$PART" windows "$TAG" ${DRY_RUN:+"$DRY_RUN"}
+          echo "the part took $(( $(date +%s) - start )) s"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ matrix.job.part }}-windows
+          path: release-build/parts
+          if-no-files-found: error
+          retention-days: ${{ inputs.dry-run && 1 || 7 }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: started-${{ matrix.job.part }}-windows
+          path: target/windows-start/*.*
+          if-no-files-found: warn
+          retention-days: 7
 
   extras:
     name: macOS, Zen Toolbox and plug-ins
@@ -255,10 +300,10 @@ jobs:
 
   join:
     name: Join
-    needs: [plan, gate, macos, cross, extras]
+    needs: [plan, gate, macos, cross, windows, extras]
     if: >-
       !cancelled() && needs.plan.result == 'success' && needs.gate.result == 'success' &&
-      needs.macos.result == 'success' && needs.cross.result == 'success' &&
+      needs.macos.result == 'success' && needs.cross.result == 'success' && needs.windows.result == 'success' &&
       (needs.extras.result == 'success' || needs.extras.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 60

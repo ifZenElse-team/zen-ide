@@ -20,7 +20,9 @@ A `Licenses` folder holds:
 - `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` of Zen IDE;
 - `THIRD-PARTY-NOTICES`: every crate compiled into the program, zen-cli and the bundled plug-ins,
   with its version, licence expression, repository and licence texts, each text once with every
-  crate that uses it; for Windows, the mingw-w64 runtime and winpthreads texts too;
+  crate that uses it; for a Windows program cross-built with MinGW-w64, the mingw-w64 runtime and
+  winpthreads texts too (a release's Windows programs are built with the MSVC toolchain, which
+  links neither, [ADR-0306](adr/0306-the-releases-windows-programs-are-built-natively-on-windows.md));
 - `RUST-STANDARD-LIBRARY-COPYRIGHT.html`: the Rust toolchain's notices of its standard library;
 - `fonts/`: `OFL-Inter.txt`, `OFL-JetBrainsMono.txt`, `OFL-STIXTwoMath.txt`, and egui's
   `OFL-NotoEmoji.txt`, `UFL-Ubuntu.txt`, `Hack.txt` (MIT and Bitstream Vera) and
@@ -43,7 +45,7 @@ files from its source (`LICENSE*`, `LICENCE*`, `COPYING*`, `COPYRIGHT*`, `UNLICE
 ```sh
 cargo xtask notices                                         # check every shipped program
 cargo xtask notices gogarden /tmp/notices.txt               # GoGarden for this computer
-cargo xtask notices toolbox x86_64-pc-windows-gnu /tmp/t.txt
+cargo xtask notices toolbox x86_64-pc-windows-msvc /tmp/t.txt   # as released for Windows; -gnu for the fallback
 ```
 
 ## When the check fails

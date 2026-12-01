@@ -25,6 +25,7 @@ tar.workspace = true
 zen-core.workspace = true
 zen-mascot.workspace = true
 zen-spell.workspace = true
+zen-windows-resource.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

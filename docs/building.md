@@ -130,10 +130,14 @@ without `--out` the folder is `target/release-build/trial-<version>/`. What it h
   written by xtask in Rust, so a Mac makes them as well as Linux. `cargo xtask linux-packages check
   <folder>` installs, starts and removes each one in Docker containers of their distributions, as the
   release jobs do (it needs Docker and an x86_64 machine).
-- **Windows:** `<Name>-<version>-windows-x86_64.zip`, with `bin\<program>.exe`.
+- **Windows:** `<product>-<version>-windows-x86_64.tar.gz` and
+  `<Name>-<version>-windows-x86_64.zip`, with `bin\<program>.exe`.
 
-The Linux and Windows packages are cross-built, on a Mac or on Linux, as the release does
-([ADR-0150](adr/0150-linux-and-windows-builds-on-the-mac-runner.md)):
+The Linux packages are cross-built, on a Mac or on Linux, as the release does
+([ADR-0150](adr/0150-linux-and-windows-builds-on-the-mac-runner.md)). The Windows packages are built
+natively when the command runs on Windows, as the release does
+([ADR-0306](adr/0306-the-releases-windows-programs-are-built-natively-on-windows.md), below), and
+cross-built with MinGW-w64 on a Mac or on Linux, the fallback:
 
 - **Linux:** `cargo install --locked cargo-zigbuild` and Zig (`brew install zig` on a Mac; CI
   installs the `ziglang` Python package), and `rustup target add x86_64-unknown-linux-gnu`. Zig links
@@ -141,17 +145,29 @@ The Linux and Windows packages are cross-built, on a Mac or on Linux, as the rel
 - **Windows:** MinGW-w64 (`brew install mingw-w64`, or `sudo apt install gcc-mingw-w64-x86-64
   mingw-w64-x86-64-dev`) and `rustup target add x86_64-pc-windows-gnu`.
 
-The Windows build of Zen Toolbox also needs `windres` for its icon and version
-(`apps/zen-toolbox/build.rs`); MinGW-w64 has it (`x86_64-w64-mingw32-windres`).
+Every Windows program (Zen Toolbox and each IDE) also needs `windres` for its icon and version
+(the build script of the application, through `zen-windows-resource`); MinGW-w64 has it
+(`x86_64-w64-mingw32-windres`).
 
 ### Windows
 
-The released Windows programs are cross-compiled, above. Zen Toolbox is also built natively on
-Windows, with the `x86_64-pc-windows-msvc` toolchain and the C runtime linked statically, and packed
-as a per-user installer (an MSI, [ADR-0304](adr/0304-a-native-windows-build-and-installer-of-zen-toolbox.md)):
-the workflow **Windows (native)** builds it on `windows-latest`, starts it, runs the tests of its
-crates (`zen-toolbox-app`, `zen-toolbox`, `zen-update`) and checks the installer. The IDEs and the
-rest of the workspace are not built or tested natively on Windows yet.
+The released Windows programs, every IDE and Zen Toolbox, are built natively on Windows, with the
+`x86_64-pc-windows-msvc` toolchain and the C runtime linked statically
+([ADR-0306](adr/0306-the-releases-windows-programs-are-built-natively-on-windows.md)): the release
+workflow runs `cargo xtask release-ci part <product> windows` on `windows-latest`, and
+`cargo xtask release-build <product> <version> --trial --platform windows` does the same on any
+Windows machine. Before it records the build, xtask reads the program's import table (no
+`vcruntime`, `msvcp`, `ucrtbase` or `api-ms-win-crt-*` library), checks its icon and version
+resource, and starts it from the laid-out folder with a throwaway `ZEN_DATA_DIR` (an IDE also with
+`ZEN_RELEASES=none` and `ZEN_PLUGINS_CATALOG=none`) until it draws its window into
+`target\windows-start\<product>-<version>.png` and exits; a program that does not is refused. The
+plug-ins' driver programs are still cross-built with MinGW-w64.
+
+Zen Toolbox is also packed as a per-user installer (an MSI,
+[ADR-0304](adr/0304-a-native-windows-build-and-installer-of-zen-toolbox.md)): the workflow
+**Windows (native)** builds it on `windows-latest`, starts it, runs the tests of its crates
+(`zen-toolbox-app`, `zen-toolbox`, `zen-update`) and checks the installer. The tests of the IDEs and
+of the rest of the workspace do not run on Windows yet.
 
 What you need on Windows 10 or 11 (x64):
 
@@ -198,7 +214,10 @@ On a Mac with Apple M5 (10 cores) and `CARGO_BUILD_JOBS=6`, from an empty `targe
 On GitHub's `windows-latest` runner (4 cores), from an empty `target\`: `cargo xtask windows-installer
 build` takes about 22 minutes, nearly all of it the release build of `zen-toolbox.exe` (24 MB; the
 installer is 8 MB); building the tests of the Zen Toolbox crates in debug takes 7 to 9 minutes and
-running them a few seconds.
+running them a few seconds. `cargo xtask release-ci part <ide> windows` builds an IDE there in 31 to
+41 minutes (2026-12-01): 28 to 37 of them the release build of the program (about 158 MB; the
+update archive is 57 MB), then the bundled plug-ins, the notices, the start (7 seconds to draw the
+window) and the packing; Zen Toolbox's part takes about 28 minutes, 27 of them its program.
 
 Each IDE shares most of the build with the others, so a second one takes a fraction of the first.
 A debug build (`cargo run`) compiles faster and takes more space; the whole workspace with its tests

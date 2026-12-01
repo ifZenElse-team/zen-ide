@@ -1648,6 +1648,7 @@ dependencies = [
  "zen-testkit",
  "zen-ui",
  "zen-update",
+ "zen-windows-resource",
  "zen-workbench",
 ]
 
@@ -3582,6 +3583,7 @@ dependencies = [
  "zen-testkit",
  "zen-ui",
  "zen-update",
+ "zen-windows-resource",
  "zen-workbench",
 ]
 
@@ -4266,6 +4268,7 @@ dependencies = [
  "zen-testkit",
  "zen-ui",
  "zen-update",
+ "zen-windows-resource",
  "zen-workbench",
 ]
 
@@ -6376,6 +6379,7 @@ dependencies = [
  "zen-testkit",
  "zen-ui",
  "zen-update",
+ "zen-windows-resource",
  "zen-workbench",
 ]
 
@@ -7109,6 +7113,7 @@ dependencies = [
  "zen-testkit",
  "zen-ui",
  "zen-update",
+ "zen-windows-resource",
  "zen-workbench",
 ]
 
@@ -8468,6 +8473,7 @@ dependencies = [
  "zen-testkit",
  "zen-ui",
  "zen-update",
+ "zen-windows-resource",
  "zen-workbench",
 ]
 
@@ -9228,6 +9234,7 @@ dependencies = [
  "zen-core",
  "zen-mascot",
  "zen-spell",
+ "zen-windows-resource",
 ]
 
 [[package]]
@@ -10138,6 +10145,7 @@ dependencies = [
  "zen-toolbox",
  "zen-ui",
  "zen-update",
+ "zen-windows-resource",
 ]
 
 [[package]]
@@ -10245,6 +10253,10 @@ dependencies = [
  "tempfile",
  "trash",
 ]
+
+[[package]]
+name = "zen-windows-resource"
+version = "0.0.0"
 
 [[package]]
 name = "zen-workbench"

@@ -48,6 +48,7 @@ zen-db = { path = "crates/platform/db" }
 zen-macos = { path = "crates/platform/macos" }
 zen-mascot = { path = "crates/platform/mascot" }
 zen-secrets = { path = "crates/platform/secrets" }
+zen-windows-resource = { path = "crates/platform/windows-resource" }
 zen-db-driver-kit = { path = "drivers/kit" }
 
 # external
