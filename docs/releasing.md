@@ -80,7 +80,9 @@ the gate, which it records as `deferred` in `build.json`; nothing publishes a bu
 not `passed`, and only `join` turns `deferred` into `passed`, with the gate job's pass for the same
 tree. That is how the gate runs once for twenty builds. The jobs are split so that the release
 takes about as long as its slowest job: a clean macOS build of one IDE took 61 minutes on a hosted
-runner (2026-11-26), a Linux one 17 to 18 and a native Windows one MEASURED, and at most five macOS jobs run at a time
+runner (2026-11-26), a Linux one 17 to 18 and a native Windows one 31 to 41 (2026-12-01: 28 to 37
+minutes compiling the program, the rest the bundled plug-ins, the notices, a start of 7 seconds and
+the packing), and at most five macOS jobs run at a time
 there, which is why the six bundles are three jobs, beside the gate and `extras`. The gate took
 about 65 minutes on a hosted Mac (2026-11-27).
 

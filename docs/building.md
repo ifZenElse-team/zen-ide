@@ -214,7 +214,10 @@ On a Mac with Apple M5 (10 cores) and `CARGO_BUILD_JOBS=6`, from an empty `targe
 On GitHub's `windows-latest` runner (4 cores), from an empty `target\`: `cargo xtask windows-installer
 build` takes about 22 minutes, nearly all of it the release build of `zen-toolbox.exe` (24 MB; the
 installer is 8 MB); building the tests of the Zen Toolbox crates in debug takes 7 to 9 minutes and
-running them a few seconds.
+running them a few seconds. `cargo xtask release-ci part <ide> windows` builds an IDE there in 31 to
+41 minutes (2026-12-01): 28 to 37 of them the release build of the program (about 158 MB; the
+update archive is 57 MB), then the bundled plug-ins, the notices, the start (7 seconds to draw the
+window) and the packing; Zen Toolbox's part takes about 28 minutes, 27 of them its program.
 
 Each IDE shares most of the build with the others, so a second one takes a fraction of the first.
 A debug build (`cargo run`) compiles faster and takes more space; the whole workspace with its tests
