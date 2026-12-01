@@ -1,6 +1,6 @@
 # ADR-0307: RPM and Arch Linux packages next to the Debian package, made in xtask
 
-- **Status:** Proposed
+- **Status:** Accepted (the owner, 2026-12-01)
 - **Date:** 2026-11-30
 - **Extends:** [ADR-0150](0150-linux-and-windows-builds-on-the-mac-runner.md) (the Linux build and
   its `.deb`, written by xtask without dpkg), [ADR-0300](0300-releases-from-github.md) (releases
