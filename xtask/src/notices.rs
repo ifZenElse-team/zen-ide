@@ -639,6 +639,26 @@ pub(crate) fn artefact_problem(path: &Path, role: &str) -> Result<Option<String>
             return Ok(Some(format!("{name} has no /usr/share/doc/<package>/copyright")));
         }
         entries
+    } else if name.ends_with(".rpm") || name.ends_with(".pkg.tar.zst") {
+        let bytes = read()?;
+        let entries: Vec<String> = if name.ends_with(".rpm") {
+            crate::rpm::read(&bytes)
+                .map_err(|error| format!("{name}: {error}"))?
+                .1
+                .into_iter()
+                .map(|file| clean_entry(&file.0))
+                .collect()
+        } else {
+            crate::pacman::entries(&bytes)
+                .map_err(|error| format!("{name}: {error}"))?
+                .into_iter()
+                .map(|entry| clean_entry(&entry.0))
+                .collect()
+        };
+        if !entries.iter().any(|entry| entry.starts_with("usr/share/doc/") && entry.ends_with("/copyright")) {
+            return Ok(Some(format!("{name} has no /usr/share/doc/<package>/copyright")));
+        }
+        entries
     } else if name.ends_with(".wasm") {
         let module = read()?;
         let section = wasm_custom_section(&module, WASM_SECTION).unwrap_or_default();

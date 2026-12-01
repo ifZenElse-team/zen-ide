@@ -10,13 +10,16 @@ publish = false
 [dependencies]
 flate2.workspace = true
 hex.workspace = true
+md-5.workspace = true
 png.workspace = true
 pulldown-cmark.workspace = true
 regex.workspace = true
 resvg.workspace = true
+ruzstd.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha1.workspace = true
 sha2.workspace = true
 tar.workspace = true
 zen-core.workspace = true

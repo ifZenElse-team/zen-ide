@@ -19,15 +19,19 @@ mod icon;
 mod layers;
 mod legal;
 mod linux;
+mod linux_check;
+mod linux_packages;
 mod mascot;
 mod msi;
 mod native;
 mod notices;
+mod pacman;
 mod pe;
 mod release;
 mod release_ci;
 mod release_flow;
 mod release_parts;
+mod rpm;
 mod site;
 mod site_publish;
 mod spelling;
@@ -91,6 +95,10 @@ const TASKS: &[(&str, &str)] = &[
         "release-linux",
         "Build a release for Linux in Docker and publish it, on request: release-linux <product> <version>",
     ),
+    (
+        "linux-packages",
+        "Install, start and remove a Linux build's packages in containers of their distributions (ADR-0307): linux-packages check <folder with build.json> [--shots <folder>]",
+    ),
     ("bench-editor", "Measure typing and scrolling frame times on 1k/10k/100k-line Go files (docs/performance.md)"),
     (
         "release-windows",
@@ -130,6 +138,7 @@ fn main() -> ExitCode {
         Some("ci") => report(gate_memo::command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("release-notes-sync") => report(release::notes_sync(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("release-linux") => report(linux::release_command(&std::env::args().skip(2).collect::<Vec<_>>())),
+        Some("linux-packages") => report(linux_check::command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("release-windows") => report(windows::release(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("bundle-plugins") => report(release::bundle_command(&std::env::args().skip(2).collect::<Vec<_>>())),
         Some("mascot") => report(mascot::run(&std::env::args().skip(2).collect::<Vec<_>>())),

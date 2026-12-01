@@ -21,9 +21,36 @@ checked this way, and the Mac's Gatekeeper blocks it on first launch; prefer the
 command installs Zen Toolbox for your user, without `sudo`: the files
 in `~/.local/share/zen-toolbox/app`, the command `~/.local/bin/zen-toolbox` and an entry in the
 applications menu, then starts it. It sits in the tray where the desktop has one, and opens as a
-window otherwise. To install for every user instead, download the `.deb` packages of Zen Toolbox or
-of an IDE from the [website](https://ide.ifzenelse.space/) (the Linux tab) and install them with
-`sudo apt install ./zen-toolbox_<version>_amd64.deb`.
+window otherwise.
+
+To install for every user instead, download a package of Zen Toolbox or of an IDE from the
+[website](https://ide.ifzenelse.space/) (the Linux tab, which also shows each file's SHA-256) and
+install it with your distribution's package manager. A package puts the program in
+`/opt/<package>`, the command `/usr/bin/<package>` and an entry in the applications menu; a newer
+version installs over it the same way, and removing the package removes all of it but your settings
+and projects.
+
+| Distribution | File | Install | Remove |
+|---|---|---|---|
+| Debian, Ubuntu | `zen-toolbox_<version>_amd64.deb` | `sudo apt install ./zen-toolbox_<version>_amd64.deb` | `sudo apt remove zen-toolbox` |
+| Fedora, RHEL 10 and its rebuilds | `zen-toolbox-<version>-1.x86_64.rpm` | `sudo dnf install ./zen-toolbox-<version>-1.x86_64.rpm` | `sudo dnf remove zen-toolbox` |
+| openSUSE | the same `.rpm` | `sudo zypper install --allow-unsigned-rpm ./zen-toolbox-<version>-1.x86_64.rpm` | `sudo zypper remove zen-toolbox` |
+| Arch Linux | `zen-toolbox-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./zen-toolbox-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -R zen-toolbox` |
+
+An IDE's packages are named after the IDE: `gogarden_<version>_amd64.deb`, and so on. The packages
+are not signed yet: check a download's SHA-256 against the website (`sha256sum <file>`).
+
+On any other distribution with glibc 2.35 or later, take the `.tar.gz` archive (the one Zen Toolbox
+installs from). It has no folder of its own: unpack it as your own user into a new folder and run
+the program in its `bin`.
+
+```sh
+mkdir -p ~/apps/gogarden && tar -xzf gogarden-<version>-linux-x86_64.tar.gz -C ~/apps/gogarden
+~/apps/gogarden/bin/gogarden
+```
+
+The program needs the libraries X11, xkbcommon and OpenGL (Mesa) of the desktop, which every
+desktop distribution has. Delete the folder to remove it.
 
 **Windows (preview).** Windows 10 and 11 (x64) builds of Zen Toolbox and of every IDE are on the
 [website](https://ide.ifzenelse.space/) (the Windows tab). Unzip the archive anywhere and run

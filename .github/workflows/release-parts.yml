@@ -190,6 +190,11 @@ jobs:
           PLATFORM: ${{ matrix.job.platform }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: cargo xtask release-ci part "$PART" "$PLATFORM" "$TAG" ${DRY_RUN:+"$DRY_RUN"}
+      - name: Install, start and remove the Linux packages in containers of their distributions (ADR-0307)
+        if: matrix.job.platform == 'linux'
+        run: |
+          set -eu
+          for part in release-build/parts/*-linux; do cargo xtask linux-packages check "$part" --shots "$RUNNER_TEMP/checks"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: part-${{ matrix.job.part }}-${{ matrix.job.platform }}
