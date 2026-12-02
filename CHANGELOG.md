@@ -13,6 +13,104 @@ Changes not released yet are not written here: each pull request adds its notes 
 [changelog/unreleased/](changelog/unreleased/README.md) (ADR-0188), and `cargo xtask changelog
 gather <YY.M.N>` moves them into the release's section below and into the products' changelogs.
 
+## [26.12.1] - 2026-12-02
+
+### Added
+
+- `docs/building.md`: how to build, run and package every IDE, Zen Toolbox and the command-line tool
+  from source, with the prerequisites per system, a table of products, packages and programs that a
+  test keeps in step with the release list, measured build times, and what a self-built program does
+  differently. The website's Open source section links to it.
+- [ADR-0305](docs/adr/0305-the-login-shell-is-read-in-a-session-of-its-own.md): the login shell is
+  read in a session of its own, through the running executable as the helper that calls `setsid`.
+- Linux releases: xtask writes an RPM package and an Arch Linux package of every IDE and of Zen
+  Toolbox from the same files as the `.deb`, in pure Rust (zstd through `ruzstd`), and a
+  `<id>-<version>-linux-x86_64.sha256` list of the Linux downloads, which the website reads
+  (ADR-0307). Every Linux release job installs each package in containers of its distributions
+  (Ubuntu 22.04, Debian 13, Fedora 43, AlmaLinux 10, openSUSE Leap 16.0, Arch Linux; images pinned
+  by digest), checks the files, starts the program and draws its window, removes the package and
+  checks nothing is left; the update archive is unpacked and run the same way
+  (`cargo xtask linux-packages check`, `deploy/linux/package-check.sh`).
+- `zen-windows-resource` (L0): the icon and version resource of every Windows program, compiled by
+  the build script of Zen Toolbox and of each IDE with `rc.exe` or `windres`; the IDEs' programs had
+  none before.
+- The workflow Site (`.github/workflows/site.yml`) publishes only the website and its guide, of a
+  commit of `main`, with one approval in the new environment `site`, which holds the release
+  server's upload token and never the signing key (ADR-0303). The manifest, the plug-in catalog,
+  the changelogs and the artifacts stay as they are. `cargo xtask site-ci build | stage | live`
+  runs it, also on a maintainer's machine, and `zen-releases release-site` makes live only a stage
+  named `site-<...>` that holds nothing but a website.
+- Every website carries `site.json`, the commit it was built from.
+- The workflow **Windows (native)** (`.github/workflows/windows.yml`) builds Zen Toolbox on a Windows
+  runner for `x86_64-pc-windows-msvc` with the C runtime linked statically, starts it, runs the
+  tests of `zen-toolbox-app`, `zen-toolbox` and `zen-update` there, and builds and checks a per-user
+  installer (ADR-0304). Started by hand on `main` with `publish`, it creates the GitHub pre-release
+  `toolbox-windows-preview-<version>` with the installer, at the version already released.
+- `cargo xtask windows-installer build | check | preview`: the MSI of Zen Toolbox, built with WiX
+  Toolset 5.0.2 (downloaded once and checked by its SHA-256), installed for the current user without
+  administrator rights into `%LOCALAPPDATA%\Programs\Zen Toolbox`, with a Start menu shortcut and an
+  entry in Installed apps; `check` installs, upgrades, starts and uninstalls it, and `preview` writes
+  the website's entry for it.
+- The website's install panes have a `preview` block, filled only from
+  `deploy/releases/site/previews.json`; the Windows pane offers the installer there once it is
+  published.
+- `zen-toolbox.exe` carries the product icon and a version resource (`apps/zen-toolbox/build.rs`,
+  with `rc.exe` or MinGW-w64's `windres`).
+
+### Changed
+
+- `deny.toml` lists RUSTSEC-2026-0620 for curve25519-dalek 4.1 of the TLS provider: that version
+  has the faulty backend only when compiled with a nightly compiler, and Zen IDE builds with stable.
+- The release builds every Windows program, each IDE and Zen Toolbox, natively on `windows-latest`
+  for `x86_64-pc-windows-msvc` with the C runtime linked statically (ADR-0306, superseding decision 2
+  of ADR-0150): the job `windows` of `release-parts.yml`, one product a job, calls
+  `cargo xtask release-ci part <product> windows`, which refuses to build on any other system. The
+  job `cross` builds only the Linux parts. The trial workflow **Release build (trial)** builds
+  Windows natively too.
+- Before a native Windows part is recorded, xtask reads the program's import table (no `vcruntime`,
+  `msvcp`, `ucrtbase` or `api-ms-win-crt-*` library), checks its icon and version resource, and starts
+  it with a throwaway data folder until it draws its window and exits cleanly; the screenshot is kept
+  as the artefact `started-<product>-windows`.
+- xtask writes the Windows update archive (`.tar.gz`) and the `.zip` itself, reads `.zip` listings
+  itself and computes SHA-256 with `sha2`, so no `tar`, `zip`, `unzip` or `shasum` is needed; the
+  names and layout of the files are unchanged.
+- Outside Windows, the Windows build is still cross-built with MinGW-w64 (`release-build
+  --platform windows`), the fallback; the plug-ins' driver programs for Windows stay cross-built.
+- `clippy.toml` disallows `egui::Button::stroke`; an outlined button goes through
+  `form::outlined` in zen-ui, and a test hovers every button of the dialogs the tests can open
+  and checks that no widget moves.
+- The product's version reaches the platform from the application only, through `IdeProduct` and
+  `zen_net::set_product`; `cargo xtask layers` fails when a platform crate or a language module
+  takes `CARGO_PKG_VERSION` or `ZEN_BUILD_VERSION` itself. `docs/building.md` says where the
+  version comes from and how to set it.
+- A release whose commit is older than the live website's keeps the live website instead of
+  rolling it back, and refuses to go live when a newer website went live after it was staged.
+- The website is redesigned as the project's front door (ADR-0302): one install action that fits
+  the visitor's system, a real picture of GoGarden in light and dark, the IDEs that exist, four
+  reasons, the installation for each system and how to take part. Light and dark follow the
+  system; one stylesheet, `deploy/releases/site/site.css`, serves the landing page, the changelog,
+  the privacy page and the guide (`cargo xtask site-docs`), whose chapters now link to the previous
+  and next one. The pages use the system's fonts and load nothing from another host. The
+  accent is the indigo of the Zen IDE mark, and a theme button in the navigation (System,
+  Light, Dark) is kept in the browser.
+- The install panes for macOS, Linux and Windows have one structure: Zen Toolbox first, then every
+  released IDE for that system as a direct download, read from the release list.
+- A link to another site opens in a new tab, says so to screen readers and shows a small arrow;
+  links within the site stay in the tab. The guide's chapters do the same for their own links.
+
+### Removed
+
+- Kozō's section and pictures on the website (`deploy/releases/site/img/kozo/`); he stays in the
+  IDEs and Zen Toolbox. `cargo xtask mascot` keeps only `--sheet <variant> <folder>`.
+
+### Fixed
+
+- The check of the Linux packages in containers asks for the distribution's tools up to four times,
+  with a pause, and from the second time takes Ubuntu's packages from the mirror next to the hosted
+  runners, so an archive that is out of reach no longer fails a release or its dry run.
+- `release-publish` uploads every file of a build that is for download, not only the first of each
+  kind.
+
 ## [26.11.11] - 2026-11-28
 
 ### Added

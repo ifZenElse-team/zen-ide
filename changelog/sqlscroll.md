@@ -3,6 +3,71 @@
 Every release of SqlScroll, the Zen IDE for SQL and databases, newest first. Each section is the
 release notes users see as "What's new"; the format is in [README.md](README.md).
 
+## 26.12.1 - 2026-12-02
+
+### Added
+
+- Linux: every IDE also comes as an RPM package for Fedora, RHEL 10 and its rebuilds, and openSUSE
+  (`<ide>-<version>-1.x86_64.rpm`) and as an Arch Linux package
+  (`<ide>-<version>-1-x86_64.pkg.tar.zst`), next to the Debian package, with the same files. The
+  website's Linux tab lists them with their SHA-256, and the `.tar.gz` archive for other
+  distributions: unpack it into a folder of your own and run the program in its `bin`.
+
+### Changed
+
+- On Windows, the IDE is built on Windows itself and is started there before it is released. Its
+  program carries the product icon and its version (in the file's Properties, Details). An
+  installed copy updates to it as usual.
+
+### Fixed
+
+- Dialog buttons answer the pointer again, without moving: an outlined button (Preview in Safe Mode,
+  Don't Open, Cancel and the others) fills lightly under the pointer and more strongly while it is
+  pressed, and its outline changes colour; the main button (Trust Project, Invalidate and Restart
+  and the others) deepens its colour under the pointer and more while pressed. The same holds for
+  the outlined buttons and toggles of the Git workspace, the Find results and the Caffeine tool
+  window, where a selected toggle still reads as selected. The button with the keyboard focus shows
+  an accent ring. Every theme gets these states, imported themes included.
+- A click in the empty area below a file's last line puts the caret on the last line, at the
+  column nearest the pointer (its end when the pointer is right of the text), and gives the editor
+  the keyboard; **⇧**-click, dragging, double and triple clicks, **⌥**-clicks and the right-click
+  menu work from there too. A click below a folded region at the end of the file stops before the
+  fold. The gutter below the last line no longer sets a breakpoint on the last line or selects it.
+  In the diff viewer, a click below the text of a pane that can be edited puts the caret at its end.
+- An IDE started from a terminal program, for example `rustronin mcp --headless .` as an MCP
+  server, no longer takes the terminal away from that program: the program is no longer stopped
+  about a second after the start ("suspended (tty input)"). The login shell whose environment the
+  IDE reads now runs apart from any terminal and gives the same variables.
+- **New Project** keeps one width whichever kind of project is chosen and always fits its window:
+  long hints under a field (such as the Go page's Environment hint) wrap, long field labels are
+  shortened with the full text on hover, and in a small window the form scrolls instead of being
+  cut off on both sides.
+- On Windows, the default project location is in your user folder (`%USERPROFILE%\Projects`),
+  written with backslashes, instead of `/Projects` at the root of the drive, which New Project
+  refused as not a full path. Every other place that uses the home folder (`~` in paths, the
+  terminal's starting folder, tools found under it) now finds it on Windows too.
+- Outlined buttons keep their size under the pointer everywhere, so the buttons beside them no
+  longer shift: in dialogs (Invalidate Caches, Find in Files, Rename, New Project, Zoom IDE and
+  the others), in the Git workspace and the merge conflict view, in the Caffeine tool window and
+  in the Find results.
+- The HTTP Client, ClickHouse connections and external database drivers are told the IDE's own
+  name and version (`ZenIDE-HttpClient/<version> (SqlScroll)`) instead of `0.0.0`.
+- With many projects open, the project switcher in the toolbar no longer leaves Recent Projects a
+  strip half a row tall below the window's edge: the open and the recent projects scroll as one
+  list that ends inside the window, the wheel scrolls it, **↑** and **↓** walk both groups and
+  bring the selected project into view, and the popup opens scrolled to the top.
+- Spell checking no longer stops for the rest of the session on a file with Cyrillic, CJK, emoji or
+  accented text: a name written after such text (for example `имя AS name` in SQL) is checked and
+  underlined in its place, and words that end in a character such as `₂` are judged without a crash.
+  Should the check of one file still fail, the failure is listed under internal errors and the
+  other files go on being checked.
+
+### Security
+
+- The library that verifies the signatures of the release list and the plug-in catalog is updated
+  to the version that fixes RUSTSEC-2026-0620: on x86-64 processors with AVX-512 a signature check
+  could compute a wrong result.
+
 ## 26.11.11 - 2026-11-28
 
 ### Fixed
