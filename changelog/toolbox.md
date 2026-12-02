@@ -3,6 +3,32 @@
 Every release of Zen Toolbox, the installer and launcher of the Zen IDEs, newest first. Each section is the release notes
 users see as "What's new"; the format is in [README.md](README.md).
 
+## 0.3.19 - 2026-12-02
+
+### Added
+
+- Linux: Zen Toolbox also comes as an RPM package (`zen-toolbox-<version>-1.x86_64.rpm`) and an Arch
+  Linux package (`zen-toolbox-<version>-1-x86_64.pkg.tar.zst`), next to the Debian package.
+
+### Changed
+
+- On Windows, Zen Toolbox is built on Windows itself and is started there before it is released. An
+  installed copy updates to it as usual.
+
+### Fixed
+
+- Checking whether the launchers' folder is on the `PATH` of a new terminal window no longer takes
+  the terminal away from the program Zen Toolbox was started from.
+- Zen Toolbox on Windows can update itself: it looked for `bin\zen-toolbox.exe` in the update
+  archive, which holds `bin\toolbox.exe`, and stopped with "the archive has no bin/zen-toolbox".
+- The Windows update archive of Zen Toolbox holds the program also as `bin\zen-toolbox.exe`, the name
+  Zen Toolbox 0.3.18 and earlier look for, so that they can update themselves to the next release.
+
+### Security
+
+- The library that verifies the signature of the release list is updated to the version that fixes
+  RUSTSEC-2026-0620 (a wrong result of a signature check on x86-64 processors with AVX-512).
+
 ## 0.3.18 - 2026-11-14
 
 ### Added
